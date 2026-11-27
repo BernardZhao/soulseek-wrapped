@@ -1,0 +1,5 @@
+# Never commit real transfer data — usernames are other people's handles.
+data/*.json
+!data/sample-wrapped-data.json
+# local exports
+*.db
