@@ -362,6 +362,9 @@ if (typeof document !== "undefined") {
       const payload = SHARED_PAYLOAD || buildSharePayload(DATA, anon);
       const encoded = await encodeShare(payload);
       const url = location.origin + location.pathname + "#s=" + encoded;
+      // Put the link in the address bar too, so it stays copyable even
+      // when clipboard access is blocked (e.g. headless/automated browsers).
+      history.replaceState(null, "", "#s=" + encoded);
       await navigator.clipboard.writeText(url);
       status.textContent = `Share link copied (${(url.length / 1024).toFixed(1)} KB — stats only, no raw data, nothing uploaded).`;
     } catch (err) {
