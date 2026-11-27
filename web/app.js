@@ -442,6 +442,17 @@ if (typeof document !== "undefined") {
       } catch (err) { fail("Couldn't open this share link: " + (err.message || err)); }
     })();
   }
+  // Same, when a share link is pasted into a tab where the site is already
+  // loaded (a fresh tab hits the block above; this covers the rest).
+  window.addEventListener("hashchange", () => {
+    if (location.hash.startsWith("#s=")) {
+      (async () => {
+        try {
+          showShared(await decodeShare(location.hash.slice(3)));
+        } catch (err) { fail("Couldn't open this share link: " + (err.message || err)); }
+      })();
+    }
+  });
   function tab() {
     document.getElementById("tab-up").classList.toggle("on", dir === "upload");
     document.getElementById("tab-down").classList.toggle("on", dir === "download");
