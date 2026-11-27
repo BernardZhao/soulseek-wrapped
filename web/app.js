@@ -250,41 +250,98 @@ function payloadToView(payload) {
 // ---- DOM rendering (browser only) ----
 let DATA = null, dir = "upload", anon = false, SHARED_PAYLOAD = null;
 
+const OUTCOME_COLORS = { succeeded: "#4ade80", errored: "#f87171", timed_out: "#fbbf24", rejected: "#9ca3af", aborted: "#6b7280", other: "#a78bfa" };
+const fmtSpeed = (bps) => (bps ? (bps / 1e6).toFixed(2) + " MB/s" : "—");
+const shortDate = (iso) => (iso || "").slice(5).replace("-", "/");
+
+function showView(view) {
+  document.getElementById("upload-view").hidden = view !== "upload";
+  document.getElementById("recap-view").hidden = view !== "recap";
+}
+
+function viewMeta() {
+  if (DATA.shared) {
+    return {
+      username: DATA.source?.username || "someone's library",
+      range: DATA.range,
+      total: (DATA.stats.upload.attempted || 0) + (DATA.stats.download.attempted || 0),
+    };
+  }
+  const stamps = DATA.transfers.map((t) => t.requested_at).filter(Boolean);
+  return {
+    username: DATA.source?.username || "your library",
+    range: stamps.length ? [stamps[0].slice(0, 10), stamps[stamps.length - 1].slice(0, 10)] : null,
+    total: DATA.transfers.length,
+  };
+}
+
+function renderHero() {
+  const m = viewMeta();
+  document.getElementById("hero-sub").textContent = m.username;
+  document.getElementById("hero-meta").textContent =
+    (m.range ? `${m.range[0]} → ${m.range[1]} · ` : "") + `${fmtN(m.total)} transfers · slskd`;
+}
+
+function hbars(title, entries, fmt, note) {
+  if (!entries.length) return "";
+  const max = Math.max(...entries.map(([, v]) => v));
+  return `<div class="panel"><h3>${title}</h3>${entries.map(([k, v], i) => `
+    <div class="hbar-row">
+      <span class="lbl"><span class="rank">${i + 1}.</span>${esc(k)}</span>
+      <span class="val">${fmt(v)}${note ? ` · ${note(v)}` : ""}</span>
+      <span class="hbar"><i style="width:${max ? (v / max) * 100 : 0}%"></i></span>
+    </div>`).join("")}</div>`;
+}
+
 function render() {
   if (!DATA) return;
   // A shared link carries precomputed stats; a local file is computed here.
   const s = DATA.shared ? DATA.stats[dir] : computeStats(DATA.transfers, dir);
   const peersBytes = s.topPeersBytes.map(([k, v]) => [k, typeof v === "number" ? v : v.b]);
-  const maxDay = Math.max(0, ...Object.values(s.byDay));
   const days = Object.keys(s.byDay).sort();
-  const rows = (title, entries, fmt) =>
-    `<h2>${title}</h2><table>${entries.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${fmt(v)}</td></tr>`).join("")}</table>`;
-  const outcomeLine = Object.entries(s.outcomes).map(([k, v]) => `${k}: ${fmtN(v)}`).join(" · ");
-  document.getElementById("app").innerHTML = `
-    <div class="cards" style="margin-top:16px">
+  const maxDay = Math.max(0, ...Object.values(s.byDay));
+  const totalOk = s.succeeded || 1;
+  const outcomeEntries = Object.entries(s.outcomes).sort((a, b) => b[1] - a[1]);
+  const outcomeTotal = outcomeEntries.reduce((a, [, v]) => a + v, 0) || 1;
+  const label = dir === "upload" ? "Uploads" : "Downloads";
+  document.getElementById("recap").innerHTML = `
+    <div class="cards">
       <div class="card"><div class="n">${fmtN(s.succeeded)}</div><div class="l">completed ${dir}s</div></div>
       <div class="card"><div class="n">${fmtGB(s.bytes)}</div><div class="l">transferred</div></div>
       <div class="card"><div class="n">${fmtN(s.peers)}</div><div class="l">unique peers</div></div>
-      <div class="card"><div class="n">${s.busiest ? esc(s.busiest) : "—"}</div><div class="l">busiest day (${fmtN(s.busiestCount)})</div></div>
-      <div class="card"><div class="n">${s.avgSpeedBps ? (s.avgSpeedBps / 1e6).toFixed(2) + " MB/s" : "—"}</div><div class="l">average speed</div></div>
+      <div class="card"><div class="n">${s.busiest ? shortDate(s.busiest) : "—"}</div><div class="l">busiest day (${fmtN(s.busiestCount)} ${dir}s)</div></div>
+      <div class="card"><div class="n">${fmtSpeed(s.avgSpeedBps)}</div><div class="l">average speed</div></div>
     </div>
-    <p class="sub">${esc(outcomeLine)} — ${fmtN(s.attempted)} attempted.</p>
-    ${rows(dir === "upload" ? "Most requested files" : "Most fetched files", s.topFiles, (v) => fmtN(v))}
-    ${rows("Top peers by count", s.topPeersCount.map(([k, v]) => [maskPeer(k, anon), v]), (v) => fmtN(v))}
-    ${rows("Top peers by bytes", peersBytes.map(([k, b]) => [maskPeer(k, anon), b]), (v) => fmtGB(v))}
-    ${rows("File types", s.fileTypes, (v) => fmtN(v))}
-    ${rows("Top folders", s.topFolders, (v) => fmtN(v))}
-    <h2>Daily ${dir}s</h2><div class="bar">${days.map((d) => `<i title="${d}: ${s.byDay[d]}" style="height:${maxDay ? (s.byDay[d] / maxDay) * 100 : 0}%"></i>`).join("")}</div>`;
+    <div class="panel"><h3>Daily ${label.toLowerCase()} — your busiest stretch</h3>
+      <div class="bar-chart">${days.map((d) => `
+        <div class="col${d === s.busiest ? " hot" : ""}" title="${d}: ${s.byDay[d]}">
+          <i style="height:${maxDay ? Math.max(2, (s.byDay[d] / maxDay) * 100) : 0}%"></i>
+          <span>${shortDate(d)}</span>
+        </div>`).join("")}</div>
+    </div>
+    ${hbars(dir === "upload" ? "Most requested from you" : "Most fetched by you", s.topFiles, (v) => fmtN(v) + "×")}
+    <div class="duo">
+      ${hbars("Top peers by count", s.topPeersCount.map(([k, v]) => [maskPeer(k, anon), v]), (v) => fmtN(v) + "×")}
+      ${hbars("Top peers by bytes", peersBytes.map(([k, b]) => [maskPeer(k, anon), b]), (v) => fmtGB(v))}
+    </div>
+    ${hbars("File types", s.fileTypes, (v) => fmtN(v), (v) => Math.round((v / totalOk) * 100) + "%")}
+    ${hbars("Top folders", s.topFolders, (v) => fmtN(v))}
+    <div class="panel"><h3>Outcomes — ${fmtN(s.attempted)} attempted</h3>
+      <div class="seg">${outcomeEntries.map(([k, v]) => `<i title="${k}: ${v}" style="width:${(v / outcomeTotal) * 100}%;background:${OUTCOME_COLORS[k] || "#a78bfa"}"></i>`).join("")}</div>
+      <div class="legend">${outcomeEntries.map(([k, v]) => `<span><b style="background:${OUTCOME_COLORS[k] || "#a78bfa"}"></b>${k} ${fmtN(v)}</span>`).join("")}</div>
+    </div>`;
 }
 
 function showData(data, sourceLabel, note) {
   DATA = data;
+  SHARED_PAYLOAD = null;
   const stamps = data.transfers.map((t) => t.requested_at).filter(Boolean);
   const range = stamps.length ? `${stamps[0].slice(0, 10)} → ${stamps[stamps.length - 1].slice(0, 10)}` : "no dated transfers";
   document.getElementById("status").innerHTML =
     `<span class="ok">Loaded ${fmtN(data.transfers.length)} transfers</span> — ${esc(sourceLabel)} · ${esc(range)}.${note ? ` <span class="warn">${esc(note)}</span>` : ""}`;
   document.getElementById("err").textContent = "";
-  document.getElementById("main").hidden = false;
+  renderHero();
+  showView("recap");
   render();
 }
 
@@ -322,11 +379,8 @@ async function loadJsonFile(file) {
 function showShared(payload) {
   SHARED_PAYLOAD = payload;
   DATA = payloadToView(payload);
-  const range = payload.range ? `${payload.range[0]} → ${payload.range[1]}` : "no dated transfers";
-  document.getElementById("status").innerHTML =
-    `<span class="ok">Shared Wrapped</span> — ${esc(payload.source?.username || "someone's library")} · ${esc(range)}.`;
-  document.getElementById("err").textContent = "";
-  document.getElementById("main").hidden = false;
+  renderHero();
+  showView("recap");
   render();
 }
 
@@ -351,6 +405,15 @@ if (typeof document !== "undefined") {
       if (!r.ok) throw new Error("sample data not found");
       showData(await r.json(), "sample data (synthetic)", "");
     } catch (err) { fail(String(err.message || err)); }
+  });
+  document.getElementById("back").addEventListener("click", () => {
+    DATA = null; SHARED_PAYLOAD = null;
+    document.getElementById("dbfile").value = "";
+    document.getElementById("status").textContent = "";
+    document.getElementById("err").textContent = "";
+    document.getElementById("share-status").textContent = "";
+    history.replaceState(null, "", location.pathname);
+    showView("upload");
   });
   document.getElementById("anon").addEventListener("change", (e) => { anon = e.target.checked; render(); });
   document.getElementById("tab-up").addEventListener("click", () => { dir = "upload"; tab(); });
