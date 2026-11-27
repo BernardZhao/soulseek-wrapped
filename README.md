@@ -56,8 +56,25 @@ copy it while slskd is stopped, or checkpoint it first.
 
 ## Deploy
 
-Static site, deploy target `soulseek-wrapped.nymori.com` (Cloudflare —
-same Workers static-assets pattern as nymori.com). Deploy config to come.
+Live at [soulseek-wrapped.nymori.com](https://soulseek-wrapped.nymori.com) — a
+Cloudflare Worker (`worker.js`, service-worker syntax) serving the files in
+`web/` inline, with a route on the nymori.com zone. Regenerate and re-upload
+after changing `web/`:
+
+```bash
+node scripts/build-worker.js   # regenerates worker.js from web/
+# then upload worker.js as a raw application/javascript body to the
+# soulseek-wrapped Worker (PUT /accounts/{id}/workers/scripts/soulseek-wrapped)
+```
+
+Why a Worker and not Pages: the Cloudflare MCP connector can't complete a
+Pages Direct Upload — the asset-store endpoints require a short-lived JWT
+that the connector's sandbox can't present (403 on check-missing/upload),
+and its multipart uploads get re-serialized, so a Pages deployment ends up
+with a manifest but no file contents (verified: stage "success", every path
+404). The Worker path uploads as one raw JS body and serves byte-identical
+files. A wrangler-based Pages deploy from a machine with a real API token
+would also work; the repo keeps `wrangler.jsonc` for that.
 
 ## Privacy
 
