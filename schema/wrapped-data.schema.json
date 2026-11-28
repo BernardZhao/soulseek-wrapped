@@ -1,1 +1,51 @@
-{"$schema":"http://json-schema.org/draft-07/schema#","description":"Common schema every client exporter must produce. File-type agnostic: no music-specific fields.","properties":{"generated_at":{"format":"date-time","type":"string"},"range":{"properties":{"end":{"format":"date-time","type":"string"},"start":{"format":"date-time","type":"string"}},"required":["start","end"],"type":"object"},"schema_version":{"const":1,"type":"integer"},"source":{"properties":{"anonymized":{"default":false,"type":"boolean"},"client":{"description":"e.g. slskd, nicotine+, soulseekqt","type":"string"},"client_version":{"type":"string"},"username":{"description":"Your Soulseek username. Omit or hash when sharing.","type":"string"}},"required":["client","username"],"type":"object"},"transfers":{"description":"One entry per completed transfer. Failed/cancelled transfers go in with outcome != succeeded so rates can be computed.","items":{"properties":{"average_speed_bps":{"type":"number"},"bytes_transferred":{"minimum":0,"type":"integer"},"direction":{"enum":["upload","download"],"type":"string"},"ended_at":{"format":"date-time","type":"string"},"extension":{"description":"Lowercase extension from the last dot, e.g. flac, mp3, mkv, pdf, zip. Empty string if none.","type":"string"},"filename":{"description":"Basename only, never a full local path.","type":"string"},"outcome":{"enum":["succeeded","errored","rejected","timed_out","aborted","other"],"type":"string"},"peer":{"description":"Other party's Soulseek username (or its hash if anonymized).","type":"string"},"requested_at":{"format":"date-time","type":"string"},"size_bytes":{"minimum":0,"type":"integer"},"started_at":{"format":"date-time","type":"string"}},"required":["direction","peer","filename","size_bytes","outcome"],"type":"object"},"type":"array"}},"required":["schema_version","generated_at","source","range","transfers"],"title":"Soulseek Wrapped data","type":"object"}
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Soulseek Wrapped data",
+  "description": "Common schema every client exporter must produce. File-type agnostic: no music-specific fields.",
+  "type": "object",
+  "required": ["schema_version", "generated_at", "source", "range", "transfers"],
+  "properties": {
+    "schema_version": { "const": 1, "type": "integer" },
+    "generated_at": { "format": "date-time", "type": "string" },
+    "source": {
+      "type": "object",
+      "required": ["client", "username"],
+      "properties": {
+        "client": { "type": "string", "description": "e.g. slskd, nicotine+, soulseekqt" },
+        "client_version": { "type": "string" },
+        "username": { "type": "string", "description": "Your Soulseek username. Omit or hash when sharing." },
+        "anonymized": { "type": "boolean", "default": false }
+      }
+    },
+    "range": {
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "type": ["string", "null"], "format": "date-time" },
+        "end": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "transfers": {
+      "type": "array",
+      "description": "One entry per transfer. Failed/cancelled transfers go in with outcome != succeeded so rates can be computed.",
+      "items": {
+        "type": "object",
+        "required": ["direction", "peer", "filename", "size_bytes", "outcome"],
+        "properties": {
+          "direction": { "type": "string", "enum": ["upload", "download"] },
+          "peer": { "type": "string", "description": "Other party's Soulseek username (or its hash if anonymized)." },
+          "filename": { "type": "string", "description": "Basename only, never a full local path." },
+          "folder": { "type": "string", "description": "Folder path containing the file, or '(root)' if none." },
+          "extension": { "type": "string", "description": "Lowercase extension from the last dot, e.g. flac, mp3, mkv, pdf, zip. Empty string if none." },
+          "size_bytes": { "type": "integer", "minimum": 0 },
+          "bytes_transferred": { "type": "integer", "minimum": 0 },
+          "outcome": { "type": "string", "enum": ["succeeded", "errored", "rejected", "timed_out", "aborted", "other"] },
+          "requested_at": { "type": ["string", "null"], "format": "date-time" },
+          "started_at": { "type": ["string", "null"], "format": "date-time" },
+          "ended_at": { "type": ["string", "null"], "format": "date-time" },
+          "average_speed_bps": { "type": ["number", "null"] }
+        }
+      }
+    }
+  }
+}

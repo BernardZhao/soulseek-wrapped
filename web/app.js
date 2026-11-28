@@ -12,6 +12,8 @@ const STATE_MAP = {
   "Completed, Aborted": "aborted",
 };
 
+const DOW_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 function basename(filename) {
   return String(filename || "").replace(/\\/g, "/").replace(/\/$/, "").split("/").pop() || "";
 }
@@ -29,11 +31,12 @@ function extension(filename) {
 }
 
 // slskd stores '2026-11-15 03:19:20.7677248' (7 fractional digits; JS/SQLite
-// date parsing takes at most 6). Treat as UTC and normalise to ISO.
+// date parsing takes at most 6). Treat naive timestamps as UTC and normalise to ISO.
 function parseTs(value) {
   if (!value) return null;
-  const s = String(value).replace(/(\.\d{6})\d+/, "$1").replace(" ", "T");
-  const d = new Date(s.endsWith("Z") || s.includes("+") ? s : s + "Z");
+  const s = String(value).trim().replace(/(\.\d{6})\d+/, "$1").replace(" ", "T");
+  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(s);
+  const d = new Date(hasTz ? s : s + "Z");
   return isNaN(d) ? String(value) : d.toISOString();
 }
 
@@ -44,7 +47,7 @@ function outcomeFrom(stateDescription, state) {
   if (hay.includes("succeeded")) return "succeeded";
   if (hay.includes("errored") || hay.includes("error")) return "errored";
   if (hay.includes("rejected")) return "rejected";
-  if (hay.includes("timed out") || hay.includes("timeout")) return "timed_out";
+  if (hay.includes("timed out") || hay.includes("timedout") || hay.includes("timeout")) return "timed_out";
   if (hay.includes("aborted")) return "aborted";
   return "other";
 }
@@ -54,6 +57,11 @@ function directionFrom(v) {
   if (s === "upload") return "upload";
   if (s === "download") return "download";
   return null; // unknown encodings are skipped, not guessed
+}
+
+// SQLite header bytes 18-19: file format write/read version (1 = legacy, 2 = WAL).
+function isWalMode(buf) {
+  return Boolean(buf && buf.length > 19 && (buf[18] === 2 || buf[19] === 2));
 }
 
 // Convert sql.js query output ({columns, values}) into schema transfers.
@@ -72,13 +80,13 @@ function rowsToTransfers(result) {
       filename: basename(filename),
       folder: folderOf(filename),
       extension: extension(filename),
-      size_bytes: row[idx("Size")] || 0,
-      bytes_transferred: row[idx("BytesTransferred")] || 0,
+      size_bytes: Number(row[idx("Size")]) || 0,
+      bytes_transferred: Number(row[idx("BytesTransferred")]) || 0,
       outcome: outcomeFrom(
         idx("StateDescription") >= 0 ? row[idx("StateDescription")] : null,
         idx("State") >= 0 ? row[idx("State")] : null
       ),
-      requested_at: parseTs(row[idx("RequestedAt")]),
+      requested_at: parseTs(idx("RequestedAt") >= 0 ? row[idx("RequestedAt")] : null),
       started_at: parseTs(idx("StartedAt") >= 0 ? row[idx("StartedAt")] : null),
       ended_at: parseTs(idx("EndedAt") >= 0 ? row[idx("EndedAt")] : null),
       average_speed_bps: idx("AverageSpeed") >= 0 ? row[idx("AverageSpeed")] : null,
@@ -86,11 +94,6 @@ function rowsToTransfers(result) {
   }
   return transfers;
 }
-
-// The SQL the app runs against a transfers.db. Column list is trimmed at
-// runtime to what the DB actually has (older slskd versions differ).
-const ALL_COLUMNS = ["Direction", "Username", "Filename", "Size", "BytesTransferred",
-  "State", "StateDescription", "RequestedAt", "StartedAt", "EndedAt", "AverageSpeed"];
 
 function buildTransfersQuery(presentColumns) {
   // Always include the core columns when present; State is only needed
@@ -100,93 +103,305 @@ function buildTransfersQuery(presentColumns) {
     .filter((c) => presentColumns.includes(c));
   if (presentColumns.includes("StateDescription")) wanted.push("StateDescription");
   else if (presentColumns.includes("State")) wanted.push("State");
-  return `SELECT ${wanted.join(", ")} FROM Transfers ORDER BY RequestedAt`;
+  const order = presentColumns.includes("RequestedAt") ? " ORDER BY RequestedAt" : "";
+  return `SELECT ${wanted.join(", ")} FROM Transfers${order}`;
 }
 
 function topBy(list, key, n = 5) {
   const m = new Map();
-  for (const t of list) m.set(key(t), (m.get(key(t)) || 0) + 1);
+  for (const t of list) {
+    const k = key(t);
+    if (k === null || k === undefined || k === "") continue;
+    m.set(k, (m.get(k) || 0) + 1);
+  }
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
 function topBytesByPeer(list, n = 5) {
   const m = new Map();
   for (const t of list) {
+    if (!t.peer) continue;
     const v = m.get(t.peer) || { n: 0, b: 0 };
-    v.n++; v.b += t.bytes_transferred; m.set(t.peer, v);
+    v.n++; v.b += Number(t.bytes_transferred) || 0; m.set(t.peer, v);
   }
   return [...m.entries()].sort((a, b) => b[1].b - a[1].b).slice(0, n);
+}
+
+function dateRangeOf(transfers) {
+  let min = null, max = null;
+  for (const t of transfers) {
+    const d = (t.requested_at || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    if (!min || d < min) min = d;
+    if (!max || d > max) max = d;
+  }
+  return min && max ? [min, max] : null;
+}
+
+function yearsOf(transfers) {
+  const s = new Set();
+  for (const t of transfers) {
+    const y = (t.requested_at || "").slice(0, 4);
+    if (/^\d{4}$/.test(y)) s.add(y);
+  }
+  return [...s].sort().reverse();
+}
+
+function computeStreak(days) {
+  if (!days.length) return 0;
+  let best = 1, cur = 1;
+  for (let i = 1; i < days.length; i++) {
+    const prev = Date.parse(days[i - 1] + "T00:00:00Z");
+    const next = Date.parse(days[i] + "T00:00:00Z");
+    if (Math.round((next - prev) / 86400000) === 1) {
+      cur++;
+      if (cur > best) best = cur;
+    } else {
+      cur = 1;
+    }
+  }
+  return best;
+}
+
+function computeOverall(transfers) {
+  const upOk = transfers.filter((t) => t.direction === "upload" && t.outcome === "succeeded");
+  const downOk = transfers.filter((t) => t.direction === "download" && t.outcome === "succeeded");
+  const uploadBytes = upOk.reduce((s, t) => s + (Number(t.bytes_transferred) || 0), 0);
+  const downloadBytes = downOk.reduce((s, t) => s + (Number(t.bytes_transferred) || 0), 0);
+  const shareRatio = downloadBytes > 0 ? uploadBytes / downloadBytes : (uploadBytes > 0 ? Infinity : null);
+
+  const upPeers = new Set(upOk.map((t) => t.peer).filter(Boolean));
+  const downPeers = new Set(downOk.map((t) => t.peer).filter(Boolean));
+  const mutualPeers = [...upPeers].filter((p) => downPeers.has(p)).sort();
+
+  const daySet = new Set();
+  for (const t of transfers) {
+    if (t.outcome !== "succeeded") continue;
+    const d = (t.requested_at || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) daySet.add(d);
+  }
+  const activeDaysList = [...daySet].sort();
+  return {
+    uploadBytes,
+    downloadBytes,
+    shareRatio: shareRatio === Infinity ? null : shareRatio,
+    uploadOnly: downloadBytes === 0 && uploadBytes > 0,
+    mutualPeersCount: mutualPeers.length,
+    mutualPeers: mutualPeers.slice(0, 5),
+    activeDays: activeDaysList.length,
+    longestStreak: computeStreak(activeDaysList),
+  };
 }
 
 function computeStats(transfers, direction) {
   const all = transfers.filter((t) => t.direction === direction);
   const ok = all.filter((t) => t.outcome === "succeeded");
-  const bytes = ok.reduce((s, t) => s + t.bytes_transferred, 0);
+  const bytes = ok.reduce((s, t) => s + (Number(t.bytes_transferred) || 0), 0);
+
   const byDay = {};
+  const byHour = new Array(24).fill(0);
+  const byDow = new Array(7).fill(0);
   for (const t of ok) {
-    const d = (t.requested_at || "").slice(0, 10);
-    if (d) byDay[d] = (byDay[d] || 0) + 1;
+    const ts = t.requested_at || "";
+    const d = ts.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) byDay[d] = (byDay[d] || 0) + 1;
+    const dt = ts ? new Date(ts) : null;
+    if (dt && !isNaN(dt)) {
+      byHour[dt.getUTCHours()]++;
+      byDow[(dt.getUTCDay() + 6) % 7]++; // Mon=0 .. Sun=6
+    }
   }
   const days = Object.keys(byDay).sort();
   const busiest = days.length ? days.reduce((a, b) => (byDay[a] >= byDay[b] ? a : b)) : null;
-  const speeds = ok.map((t) => t.average_speed_bps).filter((v) => typeof v === "number" && v > 0);
+
+  // Byte-weighted average speed (falls back to unweighted mean when bytes are 0).
+  let weightedSum = 0, weightTotal = 0, speedSum = 0, speedCount = 0;
+  let biggestFile = null, fastestTransfer = null;
+  for (const t of ok) {
+    const b = Number(t.bytes_transferred) || Number(t.size_bytes) || 0;
+    const sp = typeof t.average_speed_bps === "number" && t.average_speed_bps > 0 ? t.average_speed_bps : 0;
+    if (sp > 0) {
+      speedSum += sp; speedCount++;
+      if (b > 0) { weightedSum += sp * b; weightTotal += b; }
+      if (!fastestTransfer || sp > fastestTransfer[1]) fastestTransfer = [t.filename, Math.round(sp)];
+    }
+    if (b > 0 && (!biggestFile || b > biggestFile[1])) biggestFile = [t.filename, b];
+  }
+  const avgSpeedBps = weightTotal > 0 ? weightedSum / weightTotal : (speedCount > 0 ? speedSum / speedCount : null);
+
   const outcomes = {};
   for (const t of all) outcomes[t.outcome] = (outcomes[t.outcome] || 0) + 1;
+
   return {
     attempted: all.length,
     succeeded: ok.length,
+    successRate: all.length ? Math.round((ok.length / all.length) * 100) : null,
     bytes,
-    peers: new Set(ok.map((t) => t.peer)).size,
+    peers: new Set(ok.map((t) => t.peer).filter(Boolean)).size,
     topFiles: topBy(ok, (t) => t.filename),
     topPeersCount: topBy(ok, (t) => t.peer),
     topPeersBytes: topBytesByPeer(ok),
     fileTypes: topBy(ok, (t) => t.extension || "(none)", 8),
     topFolders: topBy(ok, (t) => t.folder),
     byDay,
+    byHour,
+    byDow,
     busiest,
     busiestCount: busiest ? byDay[busiest] : 0,
+    activeDays: days.length,
+    longestStreak: computeStreak(days),
+    biggestFile,
+    fastestTransfer,
     outcomes,
-    avgSpeedBps: speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : null,
+    avgSpeedBps,
   };
 }
 
-const fmtGB = (b) => (b / 1e9).toFixed(1) + " GB";
-const fmtN = (n) => Number(n).toLocaleString("en-US");
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const maskPeer = (name, anon) => (anon && name.length > 2 ? name.slice(0, 2) + "***" : name);
+// Fill zero-transfer days and auto-bucket into day / week / month so long
+// spans (like a full year) don't crush the bar chart.
+function bucketTimeline(byDay) {
+  const keys = Object.keys(byDay || {}).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+  if (!keys.length) return { unit: "day", buckets: [] };
+  const startMs = Date.parse(keys[0] + "T00:00:00Z");
+  const endMs = Date.parse(keys[keys.length - 1] + "T00:00:00Z");
+  const spanDays = Math.max(1, Math.round((endMs - startMs) / 86400000) + 1);
+
+  if (spanDays <= 45) {
+    const buckets = [];
+    for (let ms = startMs; ms <= endMs; ms += 86400000) {
+      const iso = new Date(ms).toISOString().slice(0, 10);
+      buckets.push({ key: iso, label: shortDate(iso), count: Number(byDay[iso]) || 0 });
+    }
+    return { unit: "day", buckets };
+  }
+
+  if (spanDays <= 180) {
+    const weekMap = new Map();
+    for (let ms = startMs; ms <= endMs; ms += 86400000) {
+      const dt = new Date(ms);
+      const dayShift = (dt.getUTCDay() + 6) % 7;
+      const monIso = new Date(ms - dayShift * 86400000).toISOString().slice(0, 10);
+      const iso = dt.toISOString().slice(0, 10);
+      weekMap.set(monIso, (weekMap.get(monIso) || 0) + (Number(byDay[iso]) || 0));
+    }
+    const buckets = [...weekMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([k, count]) => ({ key: k, label: shortDate(k), count }));
+    return { unit: "week", buckets };
+  }
+
+  const monthMap = new Map();
+  const startDt = new Date(startMs), endDt = new Date(endMs);
+  let y = startDt.getUTCFullYear(), m = startDt.getUTCMonth();
+  const endY = endDt.getUTCFullYear(), endM = endDt.getUTCMonth();
+  while (y < endY || (y === endY && m <= endM)) {
+    const ym = `${y}-${String(m + 1).padStart(2, "0")}`;
+    monthMap.set(ym, 0);
+    m++;
+    if (m === 12) { m = 0; y++; }
+  }
+  for (const k of keys) {
+    const ym = k.slice(0, 7);
+    monthMap.set(ym, (monthMap.get(ym) || 0) + (Number(byDay[k]) || 0));
+  }
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const buckets = [...monthMap.entries()].map(([k, count]) => ({
+    key: k,
+    label: MONTHS[Number(k.slice(5, 7)) - 1] || k,
+    count,
+  }));
+  return { unit: "month", buckets };
+}
+
+function fmtBytes(b) {
+  const n = Number(b) || 0;
+  if (n < 1e3) return `${Math.round(n)} B`;
+  if (n < 1e6) return `${(n / 1e3).toFixed(1)} KB`;
+  if (n < 1e9) return `${(n / 1e6).toFixed(1)} MB`;
+  if (n < 1e12) return `${(n / 1e9).toFixed(n >= 100e9 ? 0 : 1)} GB`;
+  return `${(n / 1e12).toFixed(2)} TB`;
+}
+
+function fmtSpeed(bps) {
+  const n = Number(bps) || 0;
+  if (n <= 0) return "—";
+  if (n < 1e3) return `${Math.round(n)} B/s`;
+  if (n < 1e6) return `${(n / 1e3).toFixed(0)} KB/s`;
+  return `${(n / 1e6).toFixed(2)} MB/s`;
+}
+
+const fmtN = (n) => Number(n || 0).toLocaleString("en-US");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const maskPeer = (name, anon) => {
+  const s = String(name || "");
+  return anon && s.length > 2 ? s.slice(0, 2) + "***" : s;
+};
+const shortDate = (iso) => (String(iso || "").length >= 10 ? String(iso).slice(5, 10).replace("-", "/") : String(iso || ""));
+
+function fmtHour(h) {
+  const n = ((Number(h) % 24) + 24) % 24;
+  if (n === 0) return "12a";
+  if (n < 12) return n + "a";
+  if (n === 12) return "12p";
+  return (n - 12) + "p";
+}
+
+function timePersona(peakHour) {
+  if (peakHour >= 22 || peakHour < 5) return "Night Owl";
+  if (peakHour < 11) return "Early Bird";
+  if (peakHour < 17) return "Daytime Sharer";
+  return "Evening Regular";
+}
 
 // ---- Shareable links ----
-// A share link carries the *computed stats* (aggregates only), not the raw
-// transfer list and never the .db file. That keeps it small enough for a URL
-// and means no server ever sees anyone's data: the link is just the page
-// plus a compressed blob in the #hash. Peer names are shared exactly as
-// displayed (masked when the hide-usernames box is ticked).
-function buildSharePayload(data, anonymize) {
-  const stamps = data.transfers.map((t) => t.requested_at).filter(Boolean);
+function buildSharePayload(data, anonymize, hideFolders = false, year = "all") {
+  const transfers = filterTransfersByYear(data.transfers, year);
+  const overall = computeOverall(transfers);
   const payload = {
-    v: 1,
-    source: data.source,
-    range: stamps.length ? [stamps[0].slice(0, 10), stamps[stamps.length - 1].slice(0, 10)] : null,
-    anonymized: anonymize,
+    v: 2,
+    source: {
+      client: data.source?.client || "slskd",
+      username: data.source?.username || "your library",
+    },
+    year: year !== "all" ? year : null,
+    range: dateRangeOf(transfers),
+    anonymized: Boolean(anonymize),
+    hideFolders: Boolean(hideFolders),
+    overall: {
+      uploadBytes: overall.uploadBytes,
+      downloadBytes: overall.downloadBytes,
+      shareRatio: overall.shareRatio !== null ? Number(overall.shareRatio.toFixed(2)) : null,
+      uploadOnly: overall.uploadOnly,
+      mutualPeersCount: overall.mutualPeersCount,
+      mutualPeers: overall.mutualPeers.map((p) => maskPeer(p, anonymize)),
+      activeDays: overall.activeDays,
+      longestStreak: overall.longestStreak,
+    },
     stats: {},
   };
   for (const direction of ["upload", "download"]) {
-    const s = computeStats(data.transfers, direction);
+    const s = computeStats(transfers, direction);
     payload.stats[direction] = {
       attempted: s.attempted,
       succeeded: s.succeeded,
+      successRate: s.successRate,
       bytes: s.bytes,
       peers: s.peers,
       busiest: s.busiest,
       busiestCount: s.busiestCount,
+      activeDays: s.activeDays,
+      longestStreak: s.longestStreak,
       avgSpeedBps: s.avgSpeedBps ? Math.round(s.avgSpeedBps) : null,
+      biggestFile: s.biggestFile,
+      fastestTransfer: s.fastestTransfer,
       outcomes: s.outcomes,
       topFiles: s.topFiles,
       topPeersCount: s.topPeersCount.map(([k, v]) => [maskPeer(k, anonymize), v]),
       topPeersBytes: s.topPeersBytes.map(([k, v]) => [maskPeer(k, anonymize), v.b]),
       fileTypes: s.fileTypes,
-      topFolders: s.topFolders,
+      topFolders: hideFolders ? [] : s.topFolders,
       byDay: s.byDay,
+      byHour: s.byHour,
+      byDow: s.byDow,
     };
   }
   return payload;
@@ -199,7 +414,9 @@ function b64urlEncode(bytes) {
 }
 
 function b64urlDecode(str) {
-  const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+  const norm = str.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = norm.length % 4 ? "=".repeat(4 - (norm.length % 4)) : "";
+  const bin = atob(norm + pad);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
@@ -217,8 +434,6 @@ async function gunzip(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-// Encoded form is "g." + base64url(gzip(json)) when compression is
-// available, else "p." + base64url(json).
 async function encodeShare(payload) {
   const json = new TextEncoder().encode(JSON.stringify(payload));
   const gz = await gzip(json);
@@ -226,110 +441,474 @@ async function encodeShare(payload) {
   return "p." + b64urlEncode(json);
 }
 
-async function decodeShare(encoded) {
-  if (encoded.startsWith("g.")) {
-    const raw = await gunzip(b64urlDecode(encoded.slice(2)));
-    if (!raw) throw new Error("this browser can't decompress a share link");
-    return JSON.parse(new TextDecoder().decode(raw));
-  }
-  if (encoded.startsWith("p.")) return JSON.parse(new TextDecoder().decode(b64urlDecode(encoded.slice(2))));
-  throw new Error("unrecognized share link");
+function sanitizePairs(arr, maxLen = 10) {
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, maxLen)
+    .filter((x) => Array.isArray(x) && x.length >= 2)
+    .map(([k, v]) => [String(k ?? ""), Number(v) || 0]);
 }
 
-// Render a shared payload: reuse the normal renderer by expanding the
-// aggregates back into the shape render() expects.
+function sanitizeDirStats(raw) {
+  const s = raw && typeof raw === "object" ? raw : {};
+  const outcomes = {};
+  if (s.outcomes && typeof s.outcomes === "object") {
+    for (const [k, v] of Object.entries(s.outcomes)) outcomes[String(k)] = Number(v) || 0;
+  }
+  const byDay = {};
+  if (s.byDay && typeof s.byDay === "object") {
+    for (const [k, v] of Object.entries(s.byDay)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k)) byDay[k] = Number(v) || 0;
+    }
+  }
+  const attempted = Number(s.attempted) || 0;
+  const succeeded = Number(s.succeeded) || 0;
+  return {
+    attempted,
+    succeeded,
+    successRate: s.successRate !== undefined && s.successRate !== null
+      ? Number(s.successRate)
+      : (attempted ? Math.round((succeeded / attempted) * 100) : null),
+    bytes: Number(s.bytes) || 0,
+    peers: Number(s.peers) || 0,
+    busiest: typeof s.busiest === "string" ? s.busiest : null,
+    busiestCount: Number(s.busiestCount) || 0,
+    activeDays: Number(s.activeDays) || Object.keys(byDay).length,
+    longestStreak: Number(s.longestStreak) || computeStreak(Object.keys(byDay).sort()),
+    avgSpeedBps: s.avgSpeedBps ? Number(s.avgSpeedBps) : null,
+    biggestFile: Array.isArray(s.biggestFile) && s.biggestFile.length >= 2
+      ? [String(s.biggestFile[0] ?? ""), Number(s.biggestFile[1]) || 0] : null,
+    fastestTransfer: Array.isArray(s.fastestTransfer) && s.fastestTransfer.length >= 2
+      ? [String(s.fastestTransfer[0] ?? ""), Number(s.fastestTransfer[1]) || 0] : null,
+    outcomes,
+    topFiles: sanitizePairs(s.topFiles, 10),
+    topPeersCount: sanitizePairs(s.topPeersCount, 10),
+    topPeersBytes: sanitizePairs(s.topPeersBytes, 10),
+    fileTypes: sanitizePairs(s.fileTypes, 12),
+    topFolders: sanitizePairs(s.topFolders, 10),
+    byDay,
+    byHour: Array.isArray(s.byHour) && s.byHour.length === 24 ? s.byHour.map((n) => Number(n) || 0) : null,
+    byDow: Array.isArray(s.byDow) && s.byDow.length === 7 ? s.byDow.map((n) => Number(n) || 0) : null,
+  };
+}
+
+function sanitizePayload(raw) {
+  if (!raw || typeof raw !== "object" || !raw.stats || typeof raw.stats !== "object") {
+    throw new Error("invalid share payload");
+  }
+  const upload = sanitizeDirStats(raw.stats.upload);
+  const download = sanitizeDirStats(raw.stats.download);
+  const overallRaw = raw.overall && typeof raw.overall === "object" ? raw.overall : null;
+  const uploadBytes = overallRaw ? Number(overallRaw.uploadBytes) || 0 : upload.bytes;
+  const downloadBytes = overallRaw ? Number(overallRaw.downloadBytes) || 0 : download.bytes;
+  const allDays = [...new Set([...Object.keys(upload.byDay), ...Object.keys(download.byDay)])].sort();
+  return {
+    v: Number(raw.v) || 1,
+    source: {
+      client: String(raw.source?.client || "slskd"),
+      username: String(raw.source?.username || "shared Wrapped"),
+    },
+    year: typeof raw.year === "string" && /^\d{4}$/.test(raw.year) ? raw.year : null,
+    range: Array.isArray(raw.range) && raw.range.length === 2
+      ? [String(raw.range[0] || ""), String(raw.range[1] || "")] : null,
+    anonymized: Boolean(raw.anonymized),
+    hideFolders: Boolean(raw.hideFolders),
+    overall: {
+      uploadBytes,
+      downloadBytes,
+      shareRatio: downloadBytes > 0 ? uploadBytes / downloadBytes : null,
+      uploadOnly: downloadBytes === 0 && uploadBytes > 0,
+      mutualPeersCount: overallRaw ? Number(overallRaw.mutualPeersCount) || 0 : 0,
+      mutualPeers: overallRaw && Array.isArray(overallRaw.mutualPeers)
+        ? overallRaw.mutualPeers.slice(0, 5).map(String) : [],
+      activeDays: overallRaw ? Number(overallRaw.activeDays) || allDays.length : allDays.length,
+      longestStreak: overallRaw ? Number(overallRaw.longestStreak) || computeStreak(allDays) : computeStreak(allDays),
+    },
+    stats: { upload, download },
+  };
+}
+
+async function decodeShare(encoded) {
+  let raw;
+  if (encoded.startsWith("g.")) {
+    const bytes = await gunzip(b64urlDecode(encoded.slice(2)));
+    if (!bytes) throw new Error("this browser can't decompress a share link");
+    raw = JSON.parse(new TextDecoder().decode(bytes));
+  } else if (encoded.startsWith("p.")) {
+    raw = JSON.parse(new TextDecoder().decode(b64urlDecode(encoded.slice(2))));
+  } else {
+    throw new Error("unrecognized share link");
+  }
+  return sanitizePayload(raw);
+}
+
 function payloadToView(payload) {
   return {
     shared: true,
-    source: payload.source || { client: "slskd", username: "shared Wrapped" },
+    source: payload.source,
+    year: payload.year,
     range: payload.range,
+    overall: payload.overall,
     stats: payload.stats,
   };
 }
 
+function filterTransfersByYear(transfers, year) {
+  if (!year || year === "all") return transfers;
+  return transfers.filter((t) => (t.requested_at || "").startsWith(year));
+}
+
 // ---- DOM rendering (browser only) ----
-let DATA = null, dir = "upload", anon = false, SHARED_PAYLOAD = null;
+let DATA = null, dir = "upload", anon = false, hideFolders = false, selectedYear = "all", SHARED_PAYLOAD = null, WARN_NOTE = "";
+let sqlPromise = null;
 
 const OUTCOME_COLORS = { succeeded: "#2fbf71", errored: "#e5484d", timed_out: "#f5a623", rejected: "#9ca3af", aborted: "#6b7280", other: "#a78bfa" };
-const fmtSpeed = (bps) => (bps ? (bps / 1e6).toFixed(2) + " MB/s" : "—");
-const shortDate = (iso) => (iso || "").slice(5).replace("-", "/");
 
 function showView(view) {
   document.getElementById("upload-view").hidden = view !== "upload";
   document.getElementById("recap-view").hidden = view !== "recap";
 }
 
+function activeTransfers() {
+  return DATA && !DATA.shared ? filterTransfersByYear(DATA.transfers, selectedYear) : [];
+}
+
+function currentOverall() {
+  return DATA.shared ? DATA.overall : computeOverall(activeTransfers());
+}
+
+function currentStats(direction) {
+  return DATA.shared ? DATA.stats[direction] : computeStats(activeTransfers(), direction);
+}
+
 function viewMeta() {
   if (DATA.shared) {
     return {
       username: DATA.source?.username || "someone's library",
+      year: DATA.year,
       range: DATA.range,
       total: (DATA.stats.upload.attempted || 0) + (DATA.stats.download.attempted || 0),
     };
   }
-  const stamps = DATA.transfers.map((t) => t.requested_at).filter(Boolean);
+  const list = activeTransfers();
   return {
     username: DATA.source?.username || "your library",
-    range: stamps.length ? [stamps[0].slice(0, 10), stamps[stamps.length - 1].slice(0, 10)] : null,
-    total: DATA.transfers.length,
+    year: selectedYear !== "all" ? selectedYear : null,
+    range: dateRangeOf(list),
+    total: list.length,
   };
 }
 
 function renderHero() {
   const m = viewMeta();
+  const ov = currentOverall();
+  document.getElementById("hero-title").innerHTML = m.year
+    ? `Your ${esc(m.year)} Soulseek<br>Wrapped`
+    : "Your Soulseek<br>Wrapped";
   document.getElementById("hero-sub").textContent = m.username;
   document.getElementById("hero-meta").textContent =
-    (m.range ? `${m.range[0]} → ${m.range[1]} · ` : "") + `${fmtN(m.total)} transfers · slskd`;
+    (m.range ? `${m.range[0]} → ${m.range[1]} · ` : "") + `${fmtN(m.total)} transfers · ${DATA.source?.client || "slskd"}`;
+
+  const pills = [];
+  if (ov.shareRatio !== null) pills.push(`Share ratio ${ov.shareRatio.toFixed(2)}×`);
+  else if (ov.uploadOnly) pills.push("Pure seeder (uploads only)");
+  if (ov.activeDays > 0) pills.push(`${fmtN(ov.activeDays)} active day${ov.activeDays === 1 ? "" : "s"}`);
+  if (ov.longestStreak > 1) pills.push(`${fmtN(ov.longestStreak)}-day streak`);
+  if (ov.mutualPeersCount > 0) pills.push(`${fmtN(ov.mutualPeersCount)} mutual peer${ov.mutualPeersCount === 1 ? "" : "s"}`);
+  document.getElementById("hero-pills").innerHTML = pills.map((p) => `<span class="pill">${esc(p)}</span>`).join("");
+
+  const warnEl = document.getElementById("recap-warn");
+  if (WARN_NOTE) {
+    warnEl.textContent = WARN_NOTE;
+    warnEl.hidden = false;
+  } else {
+    warnEl.hidden = true;
+    warnEl.textContent = "";
+  }
 }
 
 function hbars(title, entries, fmt, note) {
-  if (!entries.length) return "";
-  const max = Math.max(...entries.map(([, v]) => v));
-  return `<div class="panel"><h3>${title}</h3>${entries.map(([k, v], i) => `
+  if (!entries || !entries.length) return "";
+  const max = Math.max(...entries.map(([, v]) => Number(v) || 0));
+  return `<div class="panel"><h3>${esc(title)}</h3>${entries.map(([k, v], i) => `
     <div class="hbar-row">
-      <span class="lbl"><span class="rank">${i + 1}.</span>${esc(k)}</span>
-      <span class="val">${fmt(v)}${note ? ` · ${note(v)}` : ""}</span>
+      <span class="lbl" title="${esc(k)}"><span class="rank">${i + 1}.</span>${esc(k)}</span>
+      <span class="val">${esc(fmt(v))}${note ? ` · ${esc(note(v))}` : ""}</span>
       <span class="hbar"><i style="width:${max ? (v / max) * 100 : 0}%"></i></span>
+    </div>`).join("")}</div>`;
+}
+
+function renderTimeline(byDay, label) {
+  const { unit, buckets } = bucketTimeline(byDay);
+  if (!buckets.length) return "";
+  const max = Math.max(0, ...buckets.map((b) => b.count));
+  const hotKey = buckets.reduce((a, b) => (b.count > a.count ? b : a), buckets[0]).key;
+  const dense = buckets.length > 24;
+  const step = buckets.length > 30 ? Math.ceil(buckets.length / 10) : (buckets.length > 14 ? 2 : 1);
+  const unitTitle = unit === "day" ? "Daily" : unit === "week" ? "Weekly" : "Monthly";
+  return `<div class="panel"><h3>${esc(unitTitle)} ${esc(label.toLowerCase())} <small>${buckets.length} ${esc(unit)}${buckets.length === 1 ? "" : "s"}</small></h3>
+    <div class="bar-chart${dense ? " dense" : ""}">${buckets.map((b, idx) => {
+      const showLbl = idx === 0 || idx === buckets.length - 1 || idx % step === 0;
+      const cls = b.count === 0 ? " zero" : (b.key === hotKey && max > 0 ? " hot" : "");
+      const pct = max && b.count > 0 ? Math.max(4, (b.count / max) * 100) : 2;
+      return `<div class="col${cls}" title="${esc(b.key)}: ${fmtN(b.count)}">
+        <i style="height:${pct}%"></i>
+        <span>${showLbl ? esc(b.label) : ""}</span>
+      </div>`;
+    }).join("")}</div>
+  </div>`;
+}
+
+function renderRhythm(byHour, byDow) {
+  if (!byHour || !byDow) return "";
+  const hourMax = Math.max(0, ...byHour);
+  const dowMax = Math.max(0, ...byDow);
+  if (hourMax === 0 && dowMax === 0) return "";
+  const peakHour = byHour.indexOf(hourMax);
+  const peakDow = byDow.indexOf(dowMax);
+  return `<div class="duo duo-wrap">
+    <div class="panel">
+      <h3>By hour (UTC) <small>Peak ${esc(fmtHour(peakHour))} · ${esc(timePersona(peakHour))}</small></h3>
+      <div class="bar-chart dense mini">${byHour.map((c, h) => {
+        const cls = c === 0 ? " zero" : (h === peakHour ? " hot" : "");
+        const pct = hourMax && c > 0 ? Math.max(4, (c / hourMax) * 100) : 2;
+        return `<div class="col${cls}" title="${esc(fmtHour(h))} UTC: ${fmtN(c)}">
+          <i style="height:${pct}%"></i>
+          <span>${h % 6 === 0 ? esc(fmtHour(h)) : ""}</span>
+        </div>`;
+      }).join("")}</div>
+    </div>
+    <div class="panel">
+      <h3>By day of week <small>Peak ${esc(DOW_LABELS[peakDow])}</small></h3>
+      <div class="bar-chart mini">${byDow.map((c, i) => {
+        const cls = c === 0 ? " zero" : (i === peakDow ? " hot" : "");
+        const pct = dowMax && c > 0 ? Math.max(4, (c / dowMax) * 100) : 2;
+        return `<div class="col${cls}" title="${esc(DOW_LABELS[i])}: ${fmtN(c)}">
+          <i style="height:${pct}%"></i>
+          <span>${esc(DOW_LABELS[i])}</span>
+        </div>`;
+      }).join("")}</div>
+    </div>
+  </div>`;
+}
+
+function renderHighlights(s, ov) {
+  const items = [];
+  if (s.biggestFile) {
+    items.push({ k: "Biggest file", v: fmtBytes(s.biggestFile[1]), d: s.biggestFile[0] });
+  }
+  if (s.fastestTransfer) {
+    items.push({ k: "Fastest transfer", v: fmtSpeed(s.fastestTransfer[1]), d: s.fastestTransfer[0] });
+  }
+  if (s.longestStreak > 1) {
+    items.push({ k: "Longest streak", v: `${fmtN(s.longestStreak)} days`, d: `${fmtN(s.activeDays)} active days total` });
+  }
+  if (ov && ov.mutualPeersCount > 0) {
+    const names = (DATA.shared ? ov.mutualPeers : ov.mutualPeers.map((p) => maskPeer(p, anon))).slice(0, 3);
+    items.push({
+      k: "Mutual peers",
+      v: `${fmtN(ov.mutualPeersCount)} peer${ov.mutualPeersCount === 1 ? "" : "s"}`,
+      d: names.join(", ") + (ov.mutualPeersCount > names.length ? "…" : ""),
+    });
+  }
+  if (!items.length) return "";
+  return `<div class="highlights">${items.map((it) => `
+    <div class="hl">
+      <div class="k">${esc(it.k)}</div>
+      <div class="v" title="${esc(it.v)}">${esc(it.v)}</div>
+      <div class="d" title="${esc(it.d)}">${esc(it.d)}</div>
     </div>`).join("")}</div>`;
 }
 
 function render() {
   if (!DATA) return;
-  // A shared link carries precomputed stats; a local file is computed here.
-  const s = DATA.shared ? DATA.stats[dir] : computeStats(DATA.transfers, dir);
+  const s = currentStats(dir);
+  const ov = currentOverall();
+  const maskOnDisplay = !DATA.shared && anon;
   const peersBytes = s.topPeersBytes.map(([k, v]) => [k, typeof v === "number" ? v : v.b]);
-  const days = Object.keys(s.byDay).sort();
-  const maxDay = Math.max(0, ...Object.values(s.byDay));
   const totalOk = s.succeeded || 1;
   const outcomeEntries = Object.entries(s.outcomes).sort((a, b) => b[1] - a[1]);
   const outcomeTotal = outcomeEntries.reduce((a, [, v]) => a + v, 0) || 1;
   const label = dir === "upload" ? "Uploads" : "Downloads";
+  const showFolders = !hideFolders && s.topFolders && s.topFolders.length > 0;
+
   document.getElementById("recap").innerHTML = `
     <div class="cards">
-      <div class="card"><div class="n">${fmtN(s.succeeded)}</div><div class="l">completed ${dir}s</div></div>
-      <div class="card"><div class="n">${fmtGB(s.bytes)}</div><div class="l">transferred</div></div>
+      <div class="card"><div class="n">${fmtN(s.succeeded)}</div><div class="l">completed ${esc(dir)}s</div></div>
+      <div class="card"><div class="n">${esc(fmtBytes(s.bytes))}</div><div class="l">transferred</div></div>
       <div class="card"><div class="n">${fmtN(s.peers)}</div><div class="l">unique peers</div></div>
-      <div class="card"><div class="n">${s.busiest ? shortDate(s.busiest) : "—"}</div><div class="l">busiest day (${fmtN(s.busiestCount)} ${dir}s)</div></div>
-      <div class="card"><div class="n">${fmtSpeed(s.avgSpeedBps)}</div><div class="l">average speed</div></div>
+      <div class="card"><div class="n">${s.busiest ? esc(shortDate(s.busiest)) : "—"}</div><div class="l">busiest day (${fmtN(s.busiestCount)})</div></div>
+      <div class="card"><div class="n">${esc(fmtSpeed(s.avgSpeedBps))}</div><div class="l">avg speed</div></div>
+      <div class="card"><div class="n">${s.successRate !== null ? s.successRate + "%" : "—"}</div><div class="l">success rate</div></div>
     </div>
-    <div class="panel"><h3>Daily ${label.toLowerCase()} — your busiest stretch</h3>
-      <div class="bar-chart">${days.map((d) => `
-        <div class="col${d === s.busiest ? " hot" : ""}" title="${d}: ${s.byDay[d]}">
-          <i style="height:${maxDay ? Math.max(2, (s.byDay[d] / maxDay) * 100) : 0}%"></i>
-          <span>${shortDate(d)}</span>
-        </div>`).join("")}</div>
-    </div>
+    ${renderHighlights(s, ov)}
+    ${renderTimeline(s.byDay, label)}
+    ${renderRhythm(s.byHour, s.byDow)}
     ${hbars(dir === "upload" ? "Most requested from you" : "Most fetched by you", s.topFiles, (v) => fmtN(v) + "×")}
-    <div class="duo">
-      ${hbars("Top peers by count", s.topPeersCount.map(([k, v]) => [maskPeer(k, anon), v]), (v) => fmtN(v) + "×")}
-      ${hbars("Top peers by bytes", peersBytes.map(([k, b]) => [maskPeer(k, anon), b]), (v) => fmtGB(v))}
+    <div class="duo duo-wrap">
+      ${hbars("Top peers by count", s.topPeersCount.map(([k, v]) => [maskPeer(k, maskOnDisplay), v]), (v) => fmtN(v) + "×")}
+      ${hbars("Top peers by data", peersBytes.map(([k, b]) => [maskPeer(k, maskOnDisplay), b]), (v) => fmtBytes(v))}
     </div>
     ${hbars("File types", s.fileTypes, (v) => fmtN(v), (v) => Math.round((v / totalOk) * 100) + "%")}
-    ${hbars("Top folders", s.topFolders, (v) => fmtN(v))}
+    ${showFolders ? hbars("Top folders", s.topFolders, (v) => fmtN(v)) : ""}
     <div class="panel"><h3>Outcomes — ${fmtN(s.attempted)} attempted</h3>
-      <div class="seg">${outcomeEntries.map(([k, v]) => `<i title="${k}: ${v}" style="width:${(v / outcomeTotal) * 100}%;background:${OUTCOME_COLORS[k] || "#a78bfa"}"></i>`).join("")}</div>
-      <div class="legend">${outcomeEntries.map(([k, v]) => `<span><b style="background:${OUTCOME_COLORS[k] || "#a78bfa"}"></b>${k} ${fmtN(v)}</span>`).join("")}</div>
+      <div class="seg">${outcomeEntries.map(([k, v]) => `<i title="${esc(k)}: ${fmtN(v)}" style="width:${(v / outcomeTotal) * 100}%;background:${OUTCOME_COLORS[k] || "#a78bfa"}"></i>`).join("")}</div>
+      <div class="legend">${outcomeEntries.map(([k, v]) => `<span><b style="background:${OUTCOME_COLORS[k] || "#a78bfa"}"></b>${esc(k)} ${fmtN(v)}</span>`).join("")}</div>
     </div>`;
+}
+
+// ---- PNG share card export ----
+function truncateCanvasText(ctx, text, maxWidth) {
+  const s = String(text || "");
+  if (ctx.measureText(s).width <= maxWidth) return s;
+  let out = s;
+  while (out.length > 1 && ctx.measureText(out + "…").width > maxWidth) out = out.slice(0, -1);
+  return out + "…";
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function renderShareCardPNG() {
+  if (!DATA) return;
+  const W = 1200, H = 720;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  // White card background
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  // Header gradient (slsknet.org style)
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, "#51B2FF");
+  grad.addColorStop(0.55, "#85CBFE");
+  grad.addColorStop(1, "#C3E7FF");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, 175);
+
+  const m = viewMeta();
+  const ov = currentOverall();
+  const up = currentStats("upload");
+  const down = currentStats("download");
+  const maskOnDisplay = !DATA.shared && anon;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 52px Georgia, 'Times New Roman', serif";
+  ctx.fillText(m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped", 48, 80);
+
+  ctx.fillStyle = "#0f3557";
+  ctx.font = "600 24px system-ui, -apple-system, sans-serif";
+  ctx.fillText(truncateCanvasText(ctx, m.username, 700), 48, 120);
+
+  ctx.fillStyle = "#14486e";
+  ctx.font = "18px system-ui, -apple-system, sans-serif";
+  const rangeStr = m.range ? `${m.range[0]} → ${m.range[1]}  ·  ` : "";
+  const ratioStr = ov.shareRatio !== null ? `  ·  Share ratio ${ov.shareRatio.toFixed(2)}×` : "";
+  ctx.fillText(`${rangeStr}${fmtN(m.total)} transfers${ratioStr}`, 48, 152);
+
+  // Two summary columns: Uploads & Downloads
+  const cols = [
+    { title: "UPLOADS", s: up, x: 48, accent: "#0185E4" },
+    { title: "DOWNLOADS", s: down, x: 616, accent: "#0185E4" },
+  ];
+  for (const col of cols) {
+    drawRoundedRect(ctx, col.x, 205, 536, 305, 14);
+    ctx.fillStyle = "#f9fcff";
+    ctx.fill();
+    ctx.strokeStyle = "#d8e9f7";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = "#7a8fa6";
+    ctx.font = "700 16px system-ui, -apple-system, sans-serif";
+    ctx.fillText(col.title, col.x + 24, 240);
+
+    ctx.fillStyle = col.accent;
+    ctx.font = "700 40px system-ui, -apple-system, sans-serif";
+    ctx.fillText(fmtBytes(col.s.bytes), col.x + 24, 290);
+
+    ctx.fillStyle = "#424242";
+    ctx.font = "600 20px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`${fmtN(col.s.succeeded)} files  ·  ${fmtN(col.s.peers)} peers`, col.x + 24, 326);
+
+    ctx.fillStyle = "#666666";
+    ctx.font = "17px system-ui, -apple-system, sans-serif";
+    const topFile = col.s.topFiles[0] ? `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])}×)` : "—";
+    const topPeer = col.s.topPeersCount[0] ? `${maskPeer(col.s.topPeersCount[0][0], maskOnDisplay)} (${fmtN(col.s.topPeersCount[0][1])}×)` : "—";
+    const busiest = col.s.busiest ? `${col.s.busiest} (${fmtN(col.s.busiestCount)})` : "—";
+
+    ctx.fillStyle = "#888888";
+    ctx.fillText("Top file", col.x + 24, 368);
+    ctx.fillStyle = "#2b3a4a";
+    ctx.fillText(truncateCanvasText(ctx, topFile, 488), col.x + 24, 392);
+
+    ctx.fillStyle = "#888888";
+    ctx.fillText("Top peer", col.x + 24, 428);
+    ctx.fillStyle = "#2b3a4a";
+    ctx.fillText(truncateCanvasText(ctx, topPeer, 240), col.x + 24, 452);
+
+    ctx.fillStyle = "#888888";
+    ctx.fillText("Busiest day", col.x + 286, 428);
+    ctx.fillStyle = "#2b3a4a";
+    ctx.fillText(truncateCanvasText(ctx, busiest, 226), col.x + 286, 452);
+
+    ctx.fillStyle = "#7a8fa6";
+    ctx.font = "15px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`Avg speed ${fmtSpeed(col.s.avgSpeedBps)}  ·  Success ${col.s.successRate !== null ? col.s.successRate + "%" : "—"}`, col.x + 24, 490);
+  }
+
+  // Mini timeline bar chart for currently selected direction
+  const active = currentStats(dir);
+  const { buckets } = bucketTimeline(active.byDay);
+  drawRoundedRect(ctx, 48, 530, 1104, 126, 14);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.strokeStyle = "#e3eef7";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = "#424242";
+  ctx.font = "600 16px Georgia, 'Times New Roman', serif";
+  ctx.fillText(`${dir === "upload" ? "Upload" : "Download"} activity`, 72, 558);
+
+  if (buckets.length) {
+    const max = Math.max(1, ...buckets.map((b) => b.count));
+    const chartX = 72, chartY = 572, chartW = 1056, chartH = 66;
+    const gap = buckets.length > 40 ? 2 : 4;
+    const barW = Math.max(2, (chartW - gap * (buckets.length - 1)) / buckets.length);
+    const hotKey = buckets.reduce((a, b) => (b.count > a.count ? b : a), buckets[0]).key;
+    buckets.forEach((b, i) => {
+      const h = b.count > 0 ? Math.max(4, (b.count / max) * chartH) : 3;
+      ctx.fillStyle = b.count === 0 ? "#e8f1f8" : (b.key === hotKey ? "#E6742F" : "#0185E4");
+      ctx.fillRect(chartX + i * (barW + gap), chartY + chartH - h, barW, h);
+    });
+  }
+
+  // Footer
+  ctx.fillStyle = "#323E4D";
+  ctx.fillRect(0, 676, W, 44);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "15px system-ui, -apple-system, sans-serif";
+  ctx.fillText("soulseek-wrapped.nymori.com  ·  parsed locally in your browser", 48, 703);
+
+  const safeUser = (m.username || "wrapped").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32) || "wrapped";
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `soulseek-wrapped-${safeUser}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }, "image/png");
 }
 
 function enteredUsername() {
@@ -337,30 +916,70 @@ function enteredUsername() {
   return el ? el.value.trim() : "";
 }
 
+function populateYearFilter() {
+  const sel = document.getElementById("year-filter");
+  if (!DATA || DATA.shared) {
+    sel.hidden = true;
+    selectedYear = "all";
+    return;
+  }
+  const years = yearsOf(DATA.transfers);
+  if (years.length < 2) {
+    sel.hidden = true;
+    selectedYear = "all";
+    return;
+  }
+  sel.innerHTML = `<option value="all">All time</option>` + years.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join("");
+  sel.value = selectedYear;
+  sel.hidden = false;
+}
+
+function syncRecapControls() {
+  const bar = document.getElementById("recap-controls");
+  if (!DATA || DATA.shared) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  document.getElementById("recap-username").value = DATA.source?.username === "your library" ? "" : (DATA.source?.username || "");
+  document.getElementById("recap-anon").checked = anon;
+  document.getElementById("recap-hide-folders").checked = hideFolders;
+}
+
 function showData(data, sourceLabel, note) {
   DATA = data;
   SHARED_PAYLOAD = null;
-  // The username box, when filled in, names the Wrapped — it is the user's
-  // own handle, so it is shown as-is and carried into share links.
+  WARN_NOTE = note || "";
+  selectedYear = "all";
   const name = enteredUsername();
   data.source = data.source || { client: "slskd" };
   if (name) data.source.username = name;
   else if (!data.source.username) data.source.username = "your library";
-  const stamps = data.transfers.map((t) => t.requested_at).filter(Boolean);
-  const range = stamps.length ? `${stamps[0].slice(0, 10)} → ${stamps[stamps.length - 1].slice(0, 10)}` : "no dated transfers";
+
+  const range = dateRangeOf(data.transfers);
+  const rangeTxt = range ? `${range[0]} → ${range[1]}` : "no dated transfers";
   document.getElementById("status").innerHTML =
-    `<span class="ok">Loaded ${fmtN(data.transfers.length)} transfers</span> — ${esc(sourceLabel)} · ${esc(range)}.${note ? ` <span class="warn">${esc(note)}</span>` : ""}`;
+    `<span class="ok">Loaded ${fmtN(data.transfers.length)} transfers</span> — ${esc(sourceLabel)} · ${esc(rangeTxt)}.`;
   document.getElementById("err").textContent = "";
+  document.getElementById("share-status").textContent = "";
+  populateYearFilter();
+  syncRecapControls();
   renderHero();
   showView("recap");
   render();
 }
 
+function getSqlJs() {
+  if (!sqlPromise) {
+    sqlPromise = initSqlJs({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/sql.js@1.14.0/dist/${f}` });
+  }
+  return sqlPromise;
+}
+
 async function loadDbFile(file) {
   const buf = new Uint8Array(await file.arrayBuffer());
-  // SQLite header bytes 18-19: file format write version, 2 = WAL mode.
-  const walMode = buf.length > 19 && buf[18] === 0 && buf[19] === 2;
-  const SQL = await initSqlJs({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/sql.js@1.14.0/dist/${f}` });
+  const walMode = isWalMode(buf);
+  const SQL = await getSqlJs();
   let db;
   try {
     db = new SQL.Database(buf);
@@ -368,7 +987,10 @@ async function loadDbFile(file) {
     throw new Error("couldn't open this as a SQLite database — is it really transfers.db?");
   }
   const tables = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='Transfers'");
-  if (!tables.length || !tables[0].values.length) throw new Error("no Transfers table in this database — is it from slskd?");
+  if (!tables.length || !tables[0].values.length) {
+    db.close();
+    throw new Error("no Transfers table in this database — is it from slskd?");
+  }
   const cols = db.exec("PRAGMA table_info(Transfers)")[0].values.map((r) => r[1]);
   const sql = buildTransfersQuery(cols);
   const result = db.exec(sql);
@@ -377,7 +999,7 @@ async function loadDbFile(file) {
   showData(
     { schema_version: 1, source: { client: "slskd", username: "your library" }, transfers },
     `slskd transfers.db (${file.name})`,
-    walMode ? "WAL mode: recent transfers may live in transfers.db-wal and be missing here — copy while slskd is stopped, or checkpoint first, for the freshest data." : ""
+    walMode ? "WAL mode detected: recent transfers may still live in transfers.db-wal and be missing here. For the freshest data, copy transfers.db while slskd is stopped, or run PRAGMA wal_checkpoint(TRUNCATE) first." : ""
   );
 }
 
@@ -389,7 +1011,12 @@ async function loadJsonFile(file) {
 
 function showShared(payload) {
   SHARED_PAYLOAD = payload;
+  WARN_NOTE = "";
+  selectedYear = "all";
+  hideFolders = Boolean(payload.hideFolders);
   DATA = payloadToView(payload);
+  populateYearFilter();
+  syncRecapControls();
   renderHero();
   showView("recap");
   render();
@@ -400,16 +1027,35 @@ function fail(msg) {
   document.getElementById("status").textContent = "";
 }
 
+async function handleSelectedFile(file) {
+  if (!file) return;
+  document.getElementById("status").textContent = "Parsing… (in your browser, nothing is uploaded)";
+  document.getElementById("err").textContent = "";
+  try {
+    if (/\.json$/i.test(file.name)) await loadJsonFile(file);
+    else await loadDbFile(file);
+  } catch (err) {
+    fail(String(err.message || err));
+  }
+}
+
 if (typeof document !== "undefined") {
-  document.getElementById("dbfile").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    document.getElementById("status").textContent = "Parsing… (in your browser, nothing is uploaded)";
-    try {
-      if (/\.json$/i.test(file.name)) await loadJsonFile(file);
-      else await loadDbFile(file);
-    } catch (err) { fail(String(err.message || err)); }
+  const dropzone = document.getElementById("dropzone");
+  const fileInput = document.getElementById("dbfile");
+
+  dropzone.addEventListener("click", () => fileInput.click());
+  dropzone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
   });
+  dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    handleSelectedFile(e.dataTransfer?.files?.[0]);
+  });
+  fileInput.addEventListener("change", (e) => handleSelectedFile(e.target.files[0]));
+
   document.getElementById("sample").addEventListener("click", async () => {
     try {
       const r = await fetch("sample-wrapped-data.json");
@@ -417,27 +1063,55 @@ if (typeof document !== "undefined") {
       showData(await r.json(), "sample data (synthetic)", "");
     } catch (err) { fail(String(err.message || err)); }
   });
+
   document.getElementById("back").addEventListener("click", () => {
-    DATA = null; SHARED_PAYLOAD = null;
-    document.getElementById("dbfile").value = "";
+    DATA = null; SHARED_PAYLOAD = null; WARN_NOTE = ""; selectedYear = "all";
+    fileInput.value = "";
     document.getElementById("status").textContent = "";
     document.getElementById("err").textContent = "";
     document.getElementById("share-status").textContent = "";
     history.replaceState(null, "", location.pathname);
     showView("upload");
   });
-  document.getElementById("anon").addEventListener("change", (e) => { anon = e.target.checked; render(); });
+
+  document.getElementById("anon").addEventListener("change", (e) => {
+    anon = e.target.checked;
+    document.getElementById("recap-anon").checked = anon;
+    render();
+  });
+  document.getElementById("recap-anon").addEventListener("change", (e) => {
+    anon = e.target.checked;
+    document.getElementById("anon").checked = anon;
+    render();
+  });
+  document.getElementById("recap-hide-folders").addEventListener("change", (e) => {
+    hideFolders = e.target.checked;
+    render();
+  });
+  document.getElementById("recap-username").addEventListener("input", (e) => {
+    if (!DATA || DATA.shared) return;
+    const val = e.target.value.trim();
+    document.getElementById("username").value = val;
+    DATA.source.username = val || "your library";
+    renderHero();
+  });
+  document.getElementById("year-filter").addEventListener("change", (e) => {
+    selectedYear = e.target.value;
+    renderHero();
+    render();
+  });
+
   document.getElementById("tab-up").addEventListener("click", () => { dir = "upload"; tab(); });
   document.getElementById("tab-down").addEventListener("click", () => { dir = "download"; tab(); });
+  document.getElementById("export-png").addEventListener("click", () => renderShareCardPNG());
+
   document.getElementById("share").addEventListener("click", async () => {
     const status = document.getElementById("share-status");
     try {
       if (!DATA) { status.textContent = "Load a database or sample data first."; return; }
-      const payload = SHARED_PAYLOAD || buildSharePayload(DATA, anon);
+      const payload = SHARED_PAYLOAD || buildSharePayload(DATA, anon, hideFolders, selectedYear);
       const encoded = await encodeShare(payload);
       const url = location.origin + location.pathname + "#s=" + encoded;
-      // Put the link in the address bar too, so it stays copyable even
-      // when clipboard access is blocked (e.g. headless/automated browsers).
       history.replaceState(null, "", "#s=" + encoded);
       await navigator.clipboard.writeText(url);
       status.textContent = `Share link copied (${(url.length / 1024).toFixed(1)} KB — stats only, no raw data, nothing uploaded).`;
@@ -445,25 +1119,19 @@ if (typeof document !== "undefined") {
       status.textContent = "Couldn't copy the link: " + (err.message || err) + " — you can copy the URL from the address bar after sharing.";
     }
   });
-  // Open a shared link: #s=<compressed stats>
-  if (location.hash.startsWith("#s=")) {
-    (async () => {
-      try {
-        showShared(await decodeShare(location.hash.slice(3)));
-      } catch (err) { fail("Couldn't open this share link: " + (err.message || err)); }
-    })();
-  }
-  // Same, when a share link is pasted into a tab where the site is already
-  // loaded (a fresh tab hits the block above; this covers the rest).
-  window.addEventListener("hashchange", () => {
-    if (location.hash.startsWith("#s=")) {
-      (async () => {
-        try {
-          showShared(await decodeShare(location.hash.slice(3)));
-        } catch (err) { fail("Couldn't open this share link: " + (err.message || err)); }
-      })();
+
+  async function openHash() {
+    if (!location.hash.startsWith("#s=")) return;
+    try {
+      showShared(await decodeShare(location.hash.slice(3)));
+    } catch (err) {
+      fail("Couldn't open this share link: " + (err.message || err));
+      showView("upload");
     }
-  });
+  }
+  openHash();
+  window.addEventListener("hashchange", openHash);
+
   function tab() {
     document.getElementById("tab-up").classList.toggle("on", dir === "upload");
     document.getElementById("tab-down").classList.toggle("on", dir === "download");
@@ -472,5 +1140,9 @@ if (typeof document !== "undefined") {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { basename, folderOf, extension, parseTs, outcomeFrom, directionFrom, rowsToTransfers, buildTransfersQuery, computeStats, buildSharePayload, encodeShare, decodeShare };
+  module.exports = {
+    basename, folderOf, extension, parseTs, outcomeFrom, directionFrom, isWalMode,
+    rowsToTransfers, buildTransfersQuery, computeStats, computeOverall, bucketTimeline,
+    fmtBytes, fmtSpeed, esc, buildSharePayload, encodeShare, decodeShare, sanitizePayload,
+  };
 }
