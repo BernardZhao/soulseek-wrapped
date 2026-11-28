@@ -257,6 +257,33 @@ function computeStats(transfers, direction) {
   };
 }
 
+// Playful P2P persona derived from real transfer patterns.
+function computePersona(ov, up, down) {
+  const topExt = ((up.fileTypes[0] || down.fileTypes[0] || [])[0] || "").toLowerCase();
+  const isLossless = ["flac", "wav", "aiff", "alac", "ape"].includes(topExt);
+  if (ov.uploadOnly) return { title: "Pure Seeder Legend", blurb: "All give, no take — keeping the network alive." };
+  if (ov.shareRatio !== null && ov.shareRatio >= 2.0) {
+    return isLossless
+      ? { title: "Lossless Patron", blurb: `Sharing ${ov.shareRatio.toFixed(1)}× more than you fetch, mostly in crisp .${topExt}.` }
+      : { title: "Generous Archivist", blurb: `Uploading ${ov.shareRatio.toFixed(1)}× more data than you download.` };
+  }
+  if (ov.shareRatio !== null && ov.shareRatio >= 0.85) {
+    return { title: "Balanced Trader", blurb: "Giving back right alongside every crate-digging run." };
+  }
+  const combinedHours = new Array(24).fill(0);
+  if (up.byHour) up.byHour.forEach((v, i) => { combinedHours[i] += v; });
+  if (down.byHour) down.byHour.forEach((v, i) => { combinedHours[i] += v; });
+  const maxH = Math.max(0, ...combinedHours);
+  const peakH = maxH > 0 ? combinedHours.indexOf(maxH) : 12;
+  if (peakH >= 22 || peakH < 5) {
+    return { title: "Midnight Crate-Digger", blurb: "Your Soulseek queues come alive after dark." };
+  }
+  if (isLossless) {
+    return { title: "Hi-Fi Collector", blurb: `Hunting down pristine .${topExt} gems across the network.` };
+  }
+  return { title: "Dedicated Explorer", blurb: `Connected with ${fmtN(up.peers + down.peers)} peers across Soulseek.` };
+}
+
 // Fill zero-transfer days and auto-bucket into day / week / month so long
 // spans (like a full year) don't crush the bar chart.
 function bucketTimeline(byDay) {
@@ -560,8 +587,9 @@ function filterTransfersByYear(transfers, year) {
 // ---- DOM rendering (browser only) ----
 let DATA = null, dir = "upload", anon = false, hideFolders = false, selectedYear = "all", SHARED_PAYLOAD = null, WARN_NOTE = "";
 let sqlPromise = null;
+let STORY_SLIDES = [], STORY_IDX = 0;
 
-const OUTCOME_COLORS = { succeeded: "#2fbf71", errored: "#e5484d", timed_out: "#f5a623", rejected: "#9ca3af", aborted: "#6b7280", other: "#a78bfa" };
+const OUTCOME_COLORS = { succeeded: "#22c55e", errored: "#ef4444", timed_out: "#f59e0b", rejected: "#94a3b8", aborted: "#64748b", other: "#8b5cf6" };
 
 function showView(view) {
   document.getElementById("upload-view").hidden = view !== "upload";
@@ -601,6 +629,14 @@ function viewMeta() {
 function renderHero() {
   const m = viewMeta();
   const ov = currentOverall();
+  const up = currentStats("upload");
+  const down = currentStats("download");
+  const persona = computePersona(ov, up, down);
+
+  const personaEl = document.getElementById("hero-persona");
+  personaEl.textContent = `✦ ${persona.title}`;
+  personaEl.hidden = false;
+
   document.getElementById("hero-title").innerHTML = m.year
     ? `Your ${esc(m.year)} Soulseek<br>Wrapped`
     : "Your Soulseek<br>Wrapped";
@@ -609,12 +645,13 @@ function renderHero() {
     (m.range ? `${m.range[0]} → ${m.range[1]} · ` : "") + `${fmtN(m.total)} transfers · ${DATA.source?.client || "slskd"}`;
 
   const pills = [];
-  if (ov.shareRatio !== null) pills.push(`Share ratio ${ov.shareRatio.toFixed(2)}×`);
-  else if (ov.uploadOnly) pills.push("Pure seeder (uploads only)");
-  if (ov.activeDays > 0) pills.push(`${fmtN(ov.activeDays)} active day${ov.activeDays === 1 ? "" : "s"}`);
-  if (ov.longestStreak > 1) pills.push(`${fmtN(ov.longestStreak)}-day streak`);
-  if (ov.mutualPeersCount > 0) pills.push(`${fmtN(ov.mutualPeersCount)} mutual peer${ov.mutualPeersCount === 1 ? "" : "s"}`);
-  document.getElementById("hero-pills").innerHTML = pills.map((p) => `<span class="pill">${esc(p)}</span>`).join("");
+  if (ov.shareRatio !== null) pills.push({ text: `Share ratio ${ov.shareRatio.toFixed(2)}×`, accent: true });
+  else if (ov.uploadOnly) pills.push({ text: "Pure seeder (uploads only)", accent: true });
+  if (ov.activeDays > 0) pills.push({ text: `${fmtN(ov.activeDays)} active day${ov.activeDays === 1 ? "" : "s"}` });
+  if (ov.longestStreak > 1) pills.push({ text: `${fmtN(ov.longestStreak)}-day streak` });
+  if (ov.mutualPeersCount > 0) pills.push({ text: `${fmtN(ov.mutualPeersCount)} mutual peer${ov.mutualPeersCount === 1 ? "" : "s"}` });
+  document.getElementById("hero-pills").innerHTML = pills
+    .map((p) => `<span class="pill${p.accent ? " accent" : ""}">${esc(p.text)}</span>`).join("");
 
   const warnEl = document.getElementById("recap-warn");
   if (WARN_NOTE) {
@@ -626,12 +663,12 @@ function renderHero() {
   }
 }
 
-function hbars(title, entries, fmt, note) {
+function hbars(title, entries, fmt, note, isExt = false) {
   if (!entries || !entries.length) return "";
   const max = Math.max(...entries.map(([, v]) => Number(v) || 0));
-  return `<div class="panel"><h3>${esc(title)}</h3>${entries.map(([k, v], i) => `
+  return `<div class="panel anim-in"><h3>${esc(title)}</h3>${entries.map(([k, v], i) => `
     <div class="hbar-row">
-      <span class="lbl" title="${esc(k)}"><span class="rank">${i + 1}.</span>${esc(k)}</span>
+      <span class="lbl" title="${esc(k)}"><span class="rank">${i + 1}</span>${isExt ? `<span class="ext-badge">.${esc(k)}</span>` : esc(k)}</span>
       <span class="val">${esc(fmt(v))}${note ? ` · ${esc(note(v))}` : ""}</span>
       <span class="hbar"><i style="width:${max ? (v / max) * 100 : 0}%"></i></span>
     </div>`).join("")}</div>`;
@@ -645,11 +682,11 @@ function renderTimeline(byDay, label) {
   const dense = buckets.length > 24;
   const step = buckets.length > 30 ? Math.ceil(buckets.length / 10) : (buckets.length > 14 ? 2 : 1);
   const unitTitle = unit === "day" ? "Daily" : unit === "week" ? "Weekly" : "Monthly";
-  return `<div class="panel"><h3>${esc(unitTitle)} ${esc(label.toLowerCase())} <small>${buckets.length} ${esc(unit)}${buckets.length === 1 ? "" : "s"}</small></h3>
+  return `<div class="panel anim-in"><h3>${esc(unitTitle)} ${esc(label.toLowerCase())} <small>${buckets.length} ${esc(unit)}${buckets.length === 1 ? "" : "s"}</small></h3>
     <div class="bar-chart${dense ? " dense" : ""}">${buckets.map((b, idx) => {
       const showLbl = idx === 0 || idx === buckets.length - 1 || idx % step === 0;
       const cls = b.count === 0 ? " zero" : (b.key === hotKey && max > 0 ? " hot" : "");
-      const pct = max && b.count > 0 ? Math.max(4, (b.count / max) * 100) : 2;
+      const pct = max && b.count > 0 ? Math.max(5, (b.count / max) * 100) : 2;
       return `<div class="col${cls}" title="${esc(b.key)}: ${fmtN(b.count)}">
         <i style="height:${pct}%"></i>
         <span>${showLbl ? esc(b.label) : ""}</span>
@@ -666,22 +703,22 @@ function renderRhythm(byHour, byDow) {
   const peakHour = byHour.indexOf(hourMax);
   const peakDow = byDow.indexOf(dowMax);
   return `<div class="duo duo-wrap">
-    <div class="panel">
-      <h3>By hour (UTC) <small>Peak ${esc(fmtHour(peakHour))} · ${esc(timePersona(peakHour))}</small></h3>
+    <div class="panel anim-in">
+      <h3>By hour (UTC) <small>${esc(timePersona(peakHour))} · ${esc(fmtHour(peakHour))}</small></h3>
       <div class="bar-chart dense mini">${byHour.map((c, h) => {
         const cls = c === 0 ? " zero" : (h === peakHour ? " hot" : "");
-        const pct = hourMax && c > 0 ? Math.max(4, (c / hourMax) * 100) : 2;
+        const pct = hourMax && c > 0 ? Math.max(5, (c / hourMax) * 100) : 2;
         return `<div class="col${cls}" title="${esc(fmtHour(h))} UTC: ${fmtN(c)}">
           <i style="height:${pct}%"></i>
           <span>${h % 6 === 0 ? esc(fmtHour(h)) : ""}</span>
         </div>`;
       }).join("")}</div>
     </div>
-    <div class="panel">
+    <div class="panel anim-in">
       <h3>By day of week <small>Peak ${esc(DOW_LABELS[peakDow])}</small></h3>
       <div class="bar-chart mini">${byDow.map((c, i) => {
         const cls = c === 0 ? " zero" : (i === peakDow ? " hot" : "");
-        const pct = dowMax && c > 0 ? Math.max(4, (c / dowMax) * 100) : 2;
+        const pct = dowMax && c > 0 ? Math.max(5, (c / dowMax) * 100) : 2;
         return `<div class="col${cls}" title="${esc(DOW_LABELS[i])}: ${fmtN(c)}">
           <i style="height:${pct}%"></i>
           <span>${esc(DOW_LABELS[i])}</span>
@@ -711,7 +748,7 @@ function renderHighlights(s, ov) {
     });
   }
   if (!items.length) return "";
-  return `<div class="highlights">${items.map((it) => `
+  return `<div class="highlights anim-in">${items.map((it) => `
     <div class="hl">
       <div class="k">${esc(it.k)}</div>
       <div class="v" title="${esc(it.v)}">${esc(it.v)}</div>
@@ -732,28 +769,132 @@ function render() {
   const showFolders = !hideFolders && s.topFolders && s.topFolders.length > 0;
 
   document.getElementById("recap").innerHTML = `
-    <div class="cards">
+    <div class="cards anim-in">
       <div class="card"><div class="n">${fmtN(s.succeeded)}</div><div class="l">completed ${esc(dir)}s</div></div>
-      <div class="card"><div class="n">${esc(fmtBytes(s.bytes))}</div><div class="l">transferred</div></div>
+      <div class="card"><div class="n">${esc(fmtBytes(s.bytes))}</div><div class="l">data moved</div></div>
       <div class="card"><div class="n">${fmtN(s.peers)}</div><div class="l">unique peers</div></div>
-      <div class="card"><div class="n">${s.busiest ? esc(shortDate(s.busiest)) : "—"}</div><div class="l">busiest day (${fmtN(s.busiestCount)})</div></div>
+      <div class="card hot"><div class="n">${s.busiest ? esc(shortDate(s.busiest)) : "—"}</div><div class="l">busiest day (${fmtN(s.busiestCount)})</div></div>
       <div class="card"><div class="n">${esc(fmtSpeed(s.avgSpeedBps))}</div><div class="l">avg speed</div></div>
-      <div class="card"><div class="n">${s.successRate !== null ? s.successRate + "%" : "—"}</div><div class="l">success rate</div></div>
+      <div class="card mint"><div class="n">${s.successRate !== null ? s.successRate + "%" : "—"}</div><div class="l">success rate</div></div>
     </div>
     ${renderHighlights(s, ov)}
     ${renderTimeline(s.byDay, label)}
     ${renderRhythm(s.byHour, s.byDow)}
-    ${hbars(dir === "upload" ? "Most requested from you" : "Most fetched by you", s.topFiles, (v) => fmtN(v) + "×")}
+    ${hbars(dir === "upload" ? "Your #1 crowd-pleasers" : "Most fetched by you", s.topFiles, (v) => fmtN(v) + "×")}
     <div class="duo duo-wrap">
       ${hbars("Top peers by count", s.topPeersCount.map(([k, v]) => [maskPeer(k, maskOnDisplay), v]), (v) => fmtN(v) + "×")}
       ${hbars("Top peers by data", peersBytes.map(([k, b]) => [maskPeer(k, maskOnDisplay), b]), (v) => fmtBytes(v))}
     </div>
-    ${hbars("File types", s.fileTypes, (v) => fmtN(v), (v) => Math.round((v / totalOk) * 100) + "%")}
+    ${hbars("File formats", s.fileTypes, (v) => fmtN(v), (v) => Math.round((v / totalOk) * 100) + "%", true)}
     ${showFolders ? hbars("Top folders", s.topFolders, (v) => fmtN(v)) : ""}
-    <div class="panel"><h3>Outcomes — ${fmtN(s.attempted)} attempted</h3>
-      <div class="seg">${outcomeEntries.map(([k, v]) => `<i title="${esc(k)}: ${fmtN(v)}" style="width:${(v / outcomeTotal) * 100}%;background:${OUTCOME_COLORS[k] || "#a78bfa"}"></i>`).join("")}</div>
-      <div class="legend">${outcomeEntries.map(([k, v]) => `<span><b style="background:${OUTCOME_COLORS[k] || "#a78bfa"}"></b>${esc(k)} ${fmtN(v)}</span>`).join("")}</div>
+    <div class="panel anim-in"><h3>Transfer outcomes <small>${fmtN(s.attempted)} attempted</small></h3>
+      <div class="seg">${outcomeEntries.map(([k, v]) => `<i title="${esc(k)}: ${fmtN(v)}" style="width:${(v / outcomeTotal) * 100}%;background:${OUTCOME_COLORS[k] || "#8b5cf6"}"></i>`).join("")}</div>
+      <div class="legend">${outcomeEntries.map(([k, v]) => `<span><b style="background:${OUTCOME_COLORS[k] || "#8b5cf6"}"></b>${esc(k)} ${fmtN(v)}</span>`).join("")}</div>
     </div>`;
+}
+
+// ---- Wrapped Story Slides ----
+function buildStorySlides() {
+  const m = viewMeta();
+  const ov = currentOverall();
+  const up = currentStats("upload");
+  const down = currentStats("download");
+  const persona = computePersona(ov, up, down);
+  const maskOnDisplay = !DATA.shared && anon;
+  const primary = up.succeeded >= down.succeeded ? { s: up, verb: "shared", label: "uploads" } : { s: down, verb: "fetched", label: "downloads" };
+  const topFile = primary.s.topFiles[0];
+  const topPeer = primary.s.topPeersCount[0];
+  const topExt = primary.s.fileTypes[0];
+
+  const slides = [
+    {
+      theme: "theme-blue",
+      eyebrow: m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped",
+      big: m.username,
+      stat: fmtN(up.succeeded + down.succeeded),
+      sub: `completed transfers moving ${fmtBytes(ov.uploadBytes + ov.downloadBytes)} across the network.`,
+      chip: m.range ? `${m.range[0]} → ${m.range[1]}` : "slskd history",
+    },
+    {
+      theme: "theme-orange",
+      eyebrow: "Your P2P Persona",
+      big: persona.title,
+      stat: ov.shareRatio !== null ? `${ov.shareRatio.toFixed(2)}×` : (ov.uploadOnly ? "∞" : "—"),
+      sub: `${persona.blurb} (${fmtBytes(ov.uploadBytes)} up · ${fmtBytes(ov.downloadBytes)} down)`,
+      chip: ov.activeDays ? `${fmtN(ov.activeDays)} active days` : "",
+    },
+  ];
+
+  if (topFile) {
+    const extPct = topExt && primary.s.succeeded ? Math.round((topExt[1] / primary.s.succeeded) * 100) : null;
+    slides.push({
+      theme: "theme-slate",
+      eyebrow: primary.label === "uploads" ? "Your #1 crowd-pleaser" : "Your #1 fetched file",
+      big: topFile[0],
+      stat: `${fmtN(topFile[1])}×`,
+      sub: primary.label === "uploads"
+        ? "Peers couldn't stop grabbing this one from your library."
+        : "Your most frequently pulled file on the network.",
+      chip: topExt && extPct ? `Top format: .${topExt[0].toUpperCase()} (${extPct}%)` : "",
+    });
+  }
+
+  if (primary.s.busiest) {
+    const peakHour = primary.s.byHour ? primary.s.byHour.indexOf(Math.max(...primary.s.byHour)) : null;
+    slides.push({
+      theme: "theme-mint",
+      eyebrow: "Peak Soulseek Energy",
+      big: `${primary.s.busiest} was your busiest day`,
+      stat: `${fmtN(primary.s.busiestCount)}`,
+      sub: `completed ${primary.label} in a single day` + (ov.longestStreak > 1 ? `, with a ${fmtN(ov.longestStreak)}-day active streak.` : "."),
+      chip: peakHour !== null ? `${timePersona(peakHour)} · Peak ${fmtHour(peakHour)} UTC` : "",
+    });
+  }
+
+  if (topPeer) {
+    const peerName = maskPeer(topPeer[0], maskOnDisplay);
+    slides.push({
+      theme: "theme-blue",
+      eyebrow: "Your Soulseek Circle",
+      big: peerName,
+      stat: `${fmtN(up.peers + down.peers)} peers`,
+      sub: `Your #1 connection (${fmtN(topPeer[1])} transfers)` +
+        (ov.mutualPeersCount > 0 ? `, plus ${fmtN(ov.mutualPeersCount)} mutual peer${ov.mutualPeersCount === 1 ? "" : "s"} you traded with both ways.` : "."),
+      chip: primary.s.fastestTransfer ? `Peak speed: ${fmtSpeed(primary.s.fastestTransfer[1])}` : "",
+    });
+  }
+
+  return slides;
+}
+
+function renderStorySlide() {
+  const s = STORY_SLIDES[STORY_IDX];
+  if (!s) return;
+  const card = document.getElementById("story-card");
+  card.className = `story-card ${s.theme}`;
+  document.getElementById("story-bars").innerHTML = STORY_SLIDES
+    .map((_, i) => `<span class="${i < STORY_IDX ? "done" : (i === STORY_IDX ? "now" : "")}"></span>`).join("");
+  document.getElementById("story-body").innerHTML = `
+    <div class="story-eyebrow">${esc(s.eyebrow)}</div>
+    <h2 class="story-big">${esc(s.big)}</h2>
+    <div class="story-stat">${esc(s.stat)}</div>
+    <p class="story-sub">${esc(s.sub)}</p>
+    ${s.chip ? `<div class="story-chip">${esc(s.chip)}</div>` : ""}`;
+  document.getElementById("story-count").textContent = `${STORY_IDX + 1} / ${STORY_SLIDES.length}`;
+  document.getElementById("story-prev").disabled = STORY_IDX === 0;
+  document.getElementById("story-next").textContent = STORY_IDX === STORY_SLIDES.length - 1 ? "Done ✓" : "Next →";
+}
+
+function openStory() {
+  if (!DATA) return;
+  STORY_SLIDES = buildStorySlides();
+  STORY_IDX = 0;
+  document.getElementById("story-overlay").hidden = false;
+  renderStorySlide();
+}
+
+function closeStory() {
+  document.getElementById("story-overlay").hidden = true;
 }
 
 // ---- PNG share card export ----
@@ -783,99 +924,109 @@ function renderShareCardPNG() {
   const ctx = canvas.getContext("2d");
 
   // White card background
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#f7fbff";
   ctx.fillRect(0, 0, W, H);
 
   // Header gradient (slsknet.org style)
-  const grad = ctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, "#51B2FF");
-  grad.addColorStop(0.55, "#85CBFE");
-  grad.addColorStop(1, "#C3E7FF");
+  const grad = ctx.createLinearGradient(0, 0, W, 180);
+  grad.addColorStop(0, "#0177cf");
+  grad.addColorStop(0.55, "#2ca0f5");
+  grad.addColorStop(1, "#93d4ff");
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, 175);
+  ctx.fillRect(0, 0, W, 185);
 
   const m = viewMeta();
   const ov = currentOverall();
   const up = currentStats("upload");
   const down = currentStats("download");
+  const persona = computePersona(ov, up, down);
   const maskOnDisplay = !DATA.shared && anon;
 
+  // Persona pill in header
+  ctx.font = "700 15px system-ui, -apple-system, sans-serif";
+  const pillText = `✦  ${persona.title.toUpperCase()}`;
+  const pillW = ctx.measureText(pillText).width + 28;
+  drawRoundedRect(ctx, 48, 22, pillW, 28, 14);
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.fill();
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 52px Georgia, 'Times New Roman', serif";
-  ctx.fillText(m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped", 48, 80);
+  ctx.fillText(pillText, 62, 41);
 
-  ctx.fillStyle = "#0f3557";
-  ctx.font = "600 24px system-ui, -apple-system, sans-serif";
-  ctx.fillText(truncateCanvasText(ctx, m.username, 700), 48, 120);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 50px Georgia, 'Times New Roman', serif";
+  ctx.fillText(m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped", 48, 102);
 
-  ctx.fillStyle = "#14486e";
-  ctx.font = "18px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#e8f5ff";
+  ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+  ctx.fillText(truncateCanvasText(ctx, m.username, 700), 48, 136);
+
+  ctx.fillStyle = "#d9effe";
+  ctx.font = "17px system-ui, -apple-system, sans-serif";
   const rangeStr = m.range ? `${m.range[0]} → ${m.range[1]}  ·  ` : "";
   const ratioStr = ov.shareRatio !== null ? `  ·  Share ratio ${ov.shareRatio.toFixed(2)}×` : "";
-  ctx.fillText(`${rangeStr}${fmtN(m.total)} transfers${ratioStr}`, 48, 152);
+  ctx.fillText(`${rangeStr}${fmtN(m.total)} transfers${ratioStr}`, 48, 166);
 
   // Two summary columns: Uploads & Downloads
   const cols = [
-    { title: "UPLOADS", s: up, x: 48, accent: "#0185E4" },
-    { title: "DOWNLOADS", s: down, x: 616, accent: "#0185E4" },
+    { title: "↑  UPLOADS", s: up, x: 48, accent: "#0185E4" },
+    { title: "↓  DOWNLOADS", s: down, x: 616, accent: "#0185E4" },
   ];
   for (const col of cols) {
-    drawRoundedRect(ctx, col.x, 205, 536, 305, 14);
-    ctx.fillStyle = "#f9fcff";
+    drawRoundedRect(ctx, col.x, 210, 536, 300, 16);
+    ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.strokeStyle = "#d8e9f7";
+    ctx.strokeStyle = "#d4e6f6";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = "#7a8fa6";
-    ctx.font = "700 16px system-ui, -apple-system, sans-serif";
-    ctx.fillText(col.title, col.x + 24, 240);
+    ctx.fillStyle = "#5a7d9e";
+    ctx.font = "700 15px system-ui, -apple-system, sans-serif";
+    ctx.fillText(col.title, col.x + 24, 244);
 
     ctx.fillStyle = col.accent;
-    ctx.font = "700 40px system-ui, -apple-system, sans-serif";
-    ctx.fillText(fmtBytes(col.s.bytes), col.x + 24, 290);
+    ctx.font = "800 40px system-ui, -apple-system, sans-serif";
+    ctx.fillText(fmtBytes(col.s.bytes), col.x + 24, 294);
 
-    ctx.fillStyle = "#424242";
-    ctx.font = "600 20px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`${fmtN(col.s.succeeded)} files  ·  ${fmtN(col.s.peers)} peers`, col.x + 24, 326);
+    ctx.fillStyle = "#243242";
+    ctx.font = "600 19px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`${fmtN(col.s.succeeded)} files  ·  ${fmtN(col.s.peers)} peers`, col.x + 24, 328);
 
-    ctx.fillStyle = "#666666";
-    ctx.font = "17px system-ui, -apple-system, sans-serif";
+    ctx.font = "16px system-ui, -apple-system, sans-serif";
     const topFile = col.s.topFiles[0] ? `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])}×)` : "—";
     const topPeer = col.s.topPeersCount[0] ? `${maskPeer(col.s.topPeersCount[0][0], maskOnDisplay)} (${fmtN(col.s.topPeersCount[0][1])}×)` : "—";
     const busiest = col.s.busiest ? `${col.s.busiest} (${fmtN(col.s.busiestCount)})` : "—";
 
-    ctx.fillStyle = "#888888";
+    ctx.fillStyle = "#8596a8";
     ctx.fillText("Top file", col.x + 24, 368);
-    ctx.fillStyle = "#2b3a4a";
+    ctx.fillStyle = "#243242";
     ctx.fillText(truncateCanvasText(ctx, topFile, 488), col.x + 24, 392);
 
-    ctx.fillStyle = "#888888";
+    ctx.fillStyle = "#8596a8";
     ctx.fillText("Top peer", col.x + 24, 428);
-    ctx.fillStyle = "#2b3a4a";
+    ctx.fillStyle = "#243242";
     ctx.fillText(truncateCanvasText(ctx, topPeer, 240), col.x + 24, 452);
 
-    ctx.fillStyle = "#888888";
+    ctx.fillStyle = "#8596a8";
     ctx.fillText("Busiest day", col.x + 286, 428);
-    ctx.fillStyle = "#2b3a4a";
+    ctx.fillStyle = "#E6742F";
     ctx.fillText(truncateCanvasText(ctx, busiest, 226), col.x + 286, 452);
 
-    ctx.fillStyle = "#7a8fa6";
+    ctx.fillStyle = "#64748b";
     ctx.font = "15px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`Avg speed ${fmtSpeed(col.s.avgSpeedBps)}  ·  Success ${col.s.successRate !== null ? col.s.successRate + "%" : "—"}`, col.x + 24, 490);
+    ctx.fillText(`Avg speed ${fmtSpeed(col.s.avgSpeedBps)}  ·  Success ${col.s.successRate !== null ? col.s.successRate + "%" : "—"}`, col.x + 24, 488);
   }
 
   // Mini timeline bar chart for currently selected direction
   const active = currentStats(dir);
   const { buckets } = bucketTimeline(active.byDay);
-  drawRoundedRect(ctx, 48, 530, 1104, 126, 14);
+  drawRoundedRect(ctx, 48, 530, 1104, 126, 16);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
-  ctx.strokeStyle = "#e3eef7";
+  ctx.strokeStyle = "#d4e6f6";
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.fillStyle = "#424242";
+  ctx.fillStyle = "#243242";
   ctx.font = "600 16px Georgia, 'Times New Roman', serif";
   ctx.fillText(`${dir === "upload" ? "Upload" : "Download"} activity`, 72, 558);
 
@@ -887,7 +1038,7 @@ function renderShareCardPNG() {
     const hotKey = buckets.reduce((a, b) => (b.count > a.count ? b : a), buckets[0]).key;
     buckets.forEach((b, i) => {
       const h = b.count > 0 ? Math.max(4, (b.count / max) * chartH) : 3;
-      ctx.fillStyle = b.count === 0 ? "#e8f1f8" : (b.key === hotKey ? "#E6742F" : "#0185E4");
+      ctx.fillStyle = b.count === 0 ? "#e6f0f8" : (b.key === hotKey ? "#E6742F" : "#0185E4");
       ctx.fillRect(chartX + i * (barW + gap), chartY + chartH - h, barW, h);
     });
   }
@@ -895,7 +1046,7 @@ function renderShareCardPNG() {
   // Footer
   ctx.fillStyle = "#323E4D";
   ctx.fillRect(0, 676, W, 44);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#dce7f3";
   ctx.font = "15px system-ui, -apple-system, sans-serif";
   ctx.fillText("soulseek-wrapped.nymori.com  ·  parsed locally in your browser", 48, 703);
 
@@ -1065,6 +1216,7 @@ if (typeof document !== "undefined") {
   });
 
   document.getElementById("back").addEventListener("click", () => {
+    closeStory();
     DATA = null; SHARED_PAYLOAD = null; WARN_NOTE = ""; selectedYear = "all";
     fileInput.value = "";
     document.getElementById("status").textContent = "";
@@ -1105,6 +1257,32 @@ if (typeof document !== "undefined") {
   document.getElementById("tab-down").addEventListener("click", () => { dir = "download"; tab(); });
   document.getElementById("export-png").addEventListener("click", () => renderShareCardPNG());
 
+  // Wrapped Story modal controls
+  document.getElementById("play-story").addEventListener("click", openStory);
+  document.getElementById("story-close").addEventListener("click", closeStory);
+  document.getElementById("story-overlay").addEventListener("click", (e) => {
+    if (e.target.id === "story-overlay") closeStory();
+  });
+  document.getElementById("story-prev").addEventListener("click", () => {
+    if (STORY_IDX > 0) { STORY_IDX--; renderStorySlide(); }
+  });
+  document.getElementById("story-next").addEventListener("click", () => {
+    if (STORY_IDX < STORY_SLIDES.length - 1) { STORY_IDX++; renderStorySlide(); }
+    else closeStory();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (document.getElementById("story-overlay").hidden) return;
+    if (e.key === "Escape") closeStory();
+    else if (e.key === "ArrowRight" || e.key === " ") {
+      e.preventDefault();
+      if (STORY_IDX < STORY_SLIDES.length - 1) { STORY_IDX++; renderStorySlide(); }
+      else closeStory();
+    } else if (e.key === "ArrowLeft" && STORY_IDX > 0) {
+      e.preventDefault();
+      STORY_IDX--; renderStorySlide();
+    }
+  });
+
   document.getElementById("share").addEventListener("click", async () => {
     const status = document.getElementById("share-status");
     try {
@@ -1142,7 +1320,7 @@ if (typeof document !== "undefined") {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     basename, folderOf, extension, parseTs, outcomeFrom, directionFrom, isWalMode,
-    rowsToTransfers, buildTransfersQuery, computeStats, computeOverall, bucketTimeline,
-    fmtBytes, fmtSpeed, esc, buildSharePayload, encodeShare, decodeShare, sanitizePayload,
+    rowsToTransfers, buildTransfersQuery, computeStats, computeOverall, computePersona,
+    bucketTimeline, fmtBytes, fmtSpeed, esc, buildSharePayload, encodeShare, decodeShare, sanitizePayload,
   };
 }
