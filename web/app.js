@@ -881,17 +881,15 @@ function renderShareCardPNG() {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d");
 
-  // White card background
-  ctx.fillStyle = "#f7fbff";
+  // Flat sky-tinted background
+  ctx.fillStyle = "#f4f9fe";
   ctx.fillRect(0, 0, W, H);
 
-  // Header gradient (slsknet.org style)
-  const grad = ctx.createLinearGradient(0, 0, W, 180);
-  grad.addColorStop(0, "#0177cf");
-  grad.addColorStop(0.55, "#2ca0f5");
-  grad.addColorStop(1, "#93d4ff");
-  ctx.fillStyle = grad;
+  // Solid Soulseek blue header bar (no gradient)
+  ctx.fillStyle = "#0185E4";
   ctx.fillRect(0, 0, W, 185);
+  ctx.fillStyle = "#162638";
+  ctx.fillRect(0, 181, W, 4);
 
   const m = viewMeta();
   const ov = currentOverall();
@@ -900,101 +898,108 @@ function renderShareCardPNG() {
   const maskOnDisplay = !DATA.shared && anon;
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 52px Georgia, 'Times New Roman', serif";
-  ctx.fillText(m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped", 48, 82);
+  ctx.font = "900 50px system-ui, -apple-system, sans-serif";
+  ctx.fillText((m.year ? `${m.year} SOULSEEK WRAPPED` : "SOULSEEK WRAPPED"), 48, 82);
 
-  ctx.fillStyle = "#e8f5ff";
-  ctx.font = "700 24px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#ffdf6b";
+  ctx.font = "700 24px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText(truncateCanvasText(ctx, m.username, 700), 48, 122);
 
   ctx.fillStyle = "#d9effe";
-  ctx.font = "18px system-ui, -apple-system, sans-serif";
+  ctx.font = "700 17px ui-monospace, SFMono-Regular, Menlo, monospace";
   const rangeStr = m.range ? `${m.range[0]} → ${m.range[1]}  ·  ` : "";
-  const ratioStr = ov.shareRatio !== null ? `  ·  Share ratio ${ov.shareRatio.toFixed(2)}×` : "";
-  ctx.fillText(`${rangeStr}${fmtN(m.total)} transfers${ratioStr}`, 48, 156);
+  const ratioStr = ov.shareRatio !== null ? `  ·  RATIO ${ov.shareRatio.toFixed(2)}×` : "";
+  ctx.fillText(`${rangeStr}${fmtN(m.total)} TRANSFERS${ratioStr}`, 48, 156);
 
-  // Two summary columns: Uploads & Downloads
+  // Two summary columns: Uploads & Downloads (hard offset shadow, crisp border)
   const cols = [
     { title: "↑  UPLOADS", s: up, x: 48, accent: "#0185E4" },
     { title: "↓  DOWNLOADS", s: down, x: 616, accent: "#0185E4" },
   ];
   for (const col of cols) {
-    drawRoundedRect(ctx, col.x, 210, 536, 300, 16);
+    drawRoundedRect(ctx, col.x + 5, 215, 536, 296, 10);
+    ctx.fillStyle = "#b3d6f2";
+    ctx.fill();
+
+    drawRoundedRect(ctx, col.x, 210, 536, 296, 10);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.strokeStyle = "#d4e6f6";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#162638";
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    ctx.fillStyle = "#5a7d9e";
-    ctx.font = "700 15px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#0185E4";
+    ctx.font = "800 15px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(col.title, col.x + 24, 244);
 
-    ctx.fillStyle = col.accent;
-    ctx.font = "800 40px system-ui, -apple-system, sans-serif";
-    ctx.fillText(fmtBytes(col.s.bytes), col.x + 24, 294);
+    ctx.fillStyle = "#162638";
+    ctx.font = "800 38px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(fmtBytes(col.s.bytes), col.x + 24, 292);
 
-    ctx.fillStyle = "#243242";
-    ctx.font = "600 19px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`${fmtN(col.s.succeeded)} files  ·  ${fmtN(col.s.peers)} peers`, col.x + 24, 328);
+    ctx.fillStyle = "#334155";
+    ctx.font = "700 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(`${fmtN(col.s.succeeded)} files  ·  ${fmtN(col.s.peers)} peers`, col.x + 24, 326);
 
-    ctx.font = "16px system-ui, -apple-system, sans-serif";
+    ctx.font = "600 16px system-ui, -apple-system, sans-serif";
     const topFile = col.s.topFiles[0] ? `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])}×)` : "—";
     const topPeer = col.s.topPeersCount[0] ? `${maskPeer(col.s.topPeersCount[0][0], maskOnDisplay)} (${fmtN(col.s.topPeersCount[0][1])}×)` : "—";
     const busiest = col.s.busiest ? `${col.s.busiest} (${fmtN(col.s.busiestCount)})` : "—";
 
-    ctx.fillStyle = "#8596a8";
-    ctx.fillText("Top file", col.x + 24, 368);
-    ctx.fillStyle = "#243242";
-    ctx.fillText(truncateCanvasText(ctx, topFile, 488), col.x + 24, 392);
-
-    ctx.fillStyle = "#8596a8";
-    ctx.fillText("Top peer", col.x + 24, 428);
-    ctx.fillStyle = "#243242";
-    ctx.fillText(truncateCanvasText(ctx, topPeer, 240), col.x + 24, 452);
-
-    ctx.fillStyle = "#8596a8";
-    ctx.fillText("Busiest day", col.x + 286, 428);
-    ctx.fillStyle = "#E6742F";
-    ctx.fillText(truncateCanvasText(ctx, busiest, 226), col.x + 286, 452);
+    ctx.fillStyle = "#64748b";
+    ctx.fillText("TOP FILE", col.x + 24, 366);
+    ctx.fillStyle = "#162638";
+    ctx.fillText(truncateCanvasText(ctx, topFile, 488), col.x + 24, 390);
 
     ctx.fillStyle = "#64748b";
-    ctx.font = "15px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`Avg speed ${fmtSpeed(col.s.avgSpeedBps)}  ·  Success ${col.s.successRate !== null ? col.s.successRate + "%" : "—"}`, col.x + 24, 488);
+    ctx.fillText("TOP PEER", col.x + 24, 426);
+    ctx.fillStyle = "#162638";
+    ctx.fillText(truncateCanvasText(ctx, topPeer, 240), col.x + 24, 450);
+
+    ctx.fillStyle = "#64748b";
+    ctx.fillText("BUSIEST DAY", col.x + 286, 426);
+    ctx.fillStyle = "#E6742F";
+    ctx.fillText(truncateCanvasText(ctx, busiest, 226), col.x + 286, 450);
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 14px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(`AVG ${fmtSpeed(col.s.avgSpeedBps)}  ·  OK ${col.s.successRate !== null ? col.s.successRate + "%" : "—"}`, col.x + 24, 486);
   }
 
   // Mini timeline bar chart for currently selected direction
   const active = currentStats(dir);
   const { buckets } = bucketTimeline(active.byDay);
-  drawRoundedRect(ctx, 48, 530, 1104, 126, 16);
+  drawRoundedRect(ctx, 53, 535, 1104, 122, 10);
+  ctx.fillStyle = "#b3d6f2";
+  ctx.fill();
+  drawRoundedRect(ctx, 48, 530, 1104, 122, 10);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
-  ctx.strokeStyle = "#d4e6f6";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#162638";
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  ctx.fillStyle = "#243242";
-  ctx.font = "600 16px Georgia, 'Times New Roman', serif";
-  ctx.fillText(`${dir === "upload" ? "Upload" : "Download"} activity`, 72, 558);
+  ctx.fillStyle = "#162638";
+  ctx.font = "800 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`${dir === "upload" ? "UPLOAD" : "DOWNLOAD"} ACTIVITY`, 72, 558);
 
   if (buckets.length) {
     const max = Math.max(1, ...buckets.map((b) => b.count));
-    const chartX = 72, chartY = 572, chartW = 1056, chartH = 66;
+    const chartX = 72, chartY = 572, chartW = 1056, chartH = 62;
     const gap = buckets.length > 40 ? 2 : 4;
     const barW = Math.max(2, (chartW - gap * (buckets.length - 1)) / buckets.length);
     const hotKey = buckets.reduce((a, b) => (b.count > a.count ? b : a), buckets[0]).key;
     buckets.forEach((b, i) => {
       const h = b.count > 0 ? Math.max(4, (b.count / max) * chartH) : 3;
-      ctx.fillStyle = b.count === 0 ? "#e6f0f8" : (b.key === hotKey ? "#E6742F" : "#0185E4");
+      ctx.fillStyle = b.count === 0 ? "#dfeefb" : (b.key === hotKey ? "#E6742F" : "#0185E4");
       ctx.fillRect(chartX + i * (barW + gap), chartY + chartH - h, barW, h);
     });
   }
 
   // Footer
-  ctx.fillStyle = "#323E4D";
+  ctx.fillStyle = "#162638";
   ctx.fillRect(0, 676, W, 44);
   ctx.fillStyle = "#dce7f3";
-  ctx.font = "15px system-ui, -apple-system, sans-serif";
+  ctx.font = "700 14px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText("soulseek-wrapped.nymori.com  ·  parsed locally in your browser", 48, 703);
 
   const safeUser = (m.username || "wrapped").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32) || "wrapped";
