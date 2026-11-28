@@ -888,7 +888,7 @@ function renderShareCardPNG() {
   // Solid Soulseek blue header bar (no gradient)
   ctx.fillStyle = "#0185E4";
   ctx.fillRect(0, 0, W, 185);
-  ctx.fillStyle = "#162638";
+  ctx.fillStyle = "#0163ad";
   ctx.fillRect(0, 181, W, 4);
 
   const m = viewMeta();
@@ -898,46 +898,46 @@ function renderShareCardPNG() {
   const maskOnDisplay = !DATA.shared && anon;
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 50px system-ui, -apple-system, sans-serif";
-  ctx.fillText((m.year ? `${m.year} SOULSEEK WRAPPED` : "SOULSEEK WRAPPED"), 48, 82);
+  ctx.font = "800 50px system-ui, -apple-system, sans-serif";
+  ctx.fillText(m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped", 48, 82);
 
-  ctx.fillStyle = "#ffdf6b";
+  ctx.fillStyle = "#e8f5ff";
   ctx.font = "700 24px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText(truncateCanvasText(ctx, m.username, 700), 48, 122);
 
-  ctx.fillStyle = "#d9effe";
-  ctx.font = "700 17px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillStyle = "#d6eeff";
+  ctx.font = "600 17px ui-monospace, SFMono-Regular, Menlo, monospace";
   const rangeStr = m.range ? `${m.range[0]} → ${m.range[1]}  ·  ` : "";
-  const ratioStr = ov.shareRatio !== null ? `  ·  RATIO ${ov.shareRatio.toFixed(2)}×` : "";
-  ctx.fillText(`${rangeStr}${fmtN(m.total)} TRANSFERS${ratioStr}`, 48, 156);
+  const ratioStr = ov.shareRatio !== null ? `  ·  Share ratio ${ov.shareRatio.toFixed(2)}×` : "";
+  ctx.fillText(`${rangeStr}${fmtN(m.total)} transfers${ratioStr}`, 48, 156);
 
-  // Two summary columns: Uploads & Downloads (hard offset shadow, crisp border)
+  // Two summary columns: Uploads & Downloads (soft Wii-style bevel shadow)
   const cols = [
-    { title: "↑  UPLOADS", s: up, x: 48, accent: "#0185E4" },
-    { title: "↓  DOWNLOADS", s: down, x: 616, accent: "#0185E4" },
+    { title: "↑  Uploads", s: up, x: 48, accent: "#0185E4" },
+    { title: "↓  Downloads", s: down, x: 616, accent: "#0185E4" },
   ];
   for (const col of cols) {
-    drawRoundedRect(ctx, col.x + 5, 215, 536, 296, 10);
-    ctx.fillStyle = "#b3d6f2";
+    drawRoundedRect(ctx, col.x, 214, 536, 296, 16);
+    ctx.fillStyle = "#bddbf2";
     ctx.fill();
 
-    drawRoundedRect(ctx, col.x, 210, 536, 296, 10);
+    drawRoundedRect(ctx, col.x, 210, 536, 296, 16);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.strokeStyle = "#162638";
+    ctx.strokeStyle = "#9ec7e8";
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
     ctx.fillStyle = "#0185E4";
-    ctx.font = "800 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(col.title, col.x + 24, 244);
 
-    ctx.fillStyle = "#162638";
+    ctx.fillStyle = "#243b53";
     ctx.font = "800 38px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(fmtBytes(col.s.bytes), col.x + 24, 292);
 
-    ctx.fillStyle = "#334155";
-    ctx.font = "700 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = "#486581";
+    ctx.font = "600 18px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(`${fmtN(col.s.succeeded)} files  ·  ${fmtN(col.s.peers)} peers`, col.x + 24, 326);
 
     ctx.font = "600 16px system-ui, -apple-system, sans-serif";
@@ -945,42 +945,42 @@ function renderShareCardPNG() {
     const topPeer = col.s.topPeersCount[0] ? `${maskPeer(col.s.topPeersCount[0][0], maskOnDisplay)} (${fmtN(col.s.topPeersCount[0][1])}×)` : "—";
     const busiest = col.s.busiest ? `${col.s.busiest} (${fmtN(col.s.busiestCount)})` : "—";
 
-    ctx.fillStyle = "#64748b";
-    ctx.fillText("TOP FILE", col.x + 24, 366);
-    ctx.fillStyle = "#162638";
+    ctx.fillStyle = "#627d98";
+    ctx.fillText("Top file", col.x + 24, 366);
+    ctx.fillStyle = "#243b53";
     ctx.fillText(truncateCanvasText(ctx, topFile, 488), col.x + 24, 390);
 
-    ctx.fillStyle = "#64748b";
-    ctx.fillText("TOP PEER", col.x + 24, 426);
-    ctx.fillStyle = "#162638";
+    ctx.fillStyle = "#627d98";
+    ctx.fillText("Top peer", col.x + 24, 426);
+    ctx.fillStyle = "#243b53";
     ctx.fillText(truncateCanvasText(ctx, topPeer, 240), col.x + 24, 450);
 
-    ctx.fillStyle = "#64748b";
-    ctx.fillText("BUSIEST DAY", col.x + 286, 426);
+    ctx.fillStyle = "#627d98";
+    ctx.fillText("Busiest day", col.x + 286, 426);
     ctx.fillStyle = "#E6742F";
     ctx.fillText(truncateCanvasText(ctx, busiest, 226), col.x + 286, 450);
 
-    ctx.fillStyle = "#475569";
-    ctx.font = "700 14px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText(`AVG ${fmtSpeed(col.s.avgSpeedBps)}  ·  OK ${col.s.successRate !== null ? col.s.successRate + "%" : "—"}`, col.x + 24, 486);
+    ctx.fillStyle = "#627d98";
+    ctx.font = "600 14px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(`Avg ${fmtSpeed(col.s.avgSpeedBps)}  ·  Success ${col.s.successRate !== null ? col.s.successRate + "%" : "—"}`, col.x + 24, 486);
   }
 
   // Mini timeline bar chart for currently selected direction
   const active = currentStats(dir);
   const { buckets } = bucketTimeline(active.byDay);
-  drawRoundedRect(ctx, 53, 535, 1104, 122, 10);
-  ctx.fillStyle = "#b3d6f2";
+  drawRoundedRect(ctx, 48, 534, 1104, 122, 16);
+  ctx.fillStyle = "#bddbf2";
   ctx.fill();
-  drawRoundedRect(ctx, 48, 530, 1104, 122, 10);
+  drawRoundedRect(ctx, 48, 530, 1104, 122, 16);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
-  ctx.strokeStyle = "#162638";
+  ctx.strokeStyle = "#9ec7e8";
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  ctx.fillStyle = "#162638";
-  ctx.font = "800 15px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`${dir === "upload" ? "UPLOAD" : "DOWNLOAD"} ACTIVITY`, 72, 558);
+  ctx.fillStyle = "#243b53";
+  ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`${dir === "upload" ? "Upload" : "Download"} activity`, 72, 558);
 
   if (buckets.length) {
     const max = Math.max(1, ...buckets.map((b) => b.count));
@@ -990,16 +990,16 @@ function renderShareCardPNG() {
     const hotKey = buckets.reduce((a, b) => (b.count > a.count ? b : a), buckets[0]).key;
     buckets.forEach((b, i) => {
       const h = b.count > 0 ? Math.max(4, (b.count / max) * chartH) : 3;
-      ctx.fillStyle = b.count === 0 ? "#dfeefb" : (b.key === hotKey ? "#E6742F" : "#0185E4");
+      ctx.fillStyle = b.count === 0 ? "#e2effa" : (b.key === hotKey ? "#E6742F" : "#0185E4");
       ctx.fillRect(chartX + i * (barW + gap), chartY + chartH - h, barW, h);
     });
   }
 
   // Footer
-  ctx.fillStyle = "#162638";
+  ctx.fillStyle = "#2d435a";
   ctx.fillRect(0, 676, W, 44);
   ctx.fillStyle = "#dce7f3";
-  ctx.font = "700 14px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = "600 14px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText("soulseek-wrapped.nymori.com  ·  parsed locally in your browser", 48, 703);
 
   const safeUser = (m.username || "wrapped").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32) || "wrapped";
