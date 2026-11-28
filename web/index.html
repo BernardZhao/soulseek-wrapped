@@ -8,7 +8,7 @@
 <meta property="og:title" content="Soulseek Wrapped">
 <meta property="og:description" content="A year-in-review recap for your slskd transfer history — parsed in your browser, shareable via compressed link or PNG card.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2351B2FF'/%3E%3Cstop offset='100%25' stop-color='%230185E4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M16 40c8-16 14-18 22-8 4 5 8 4 10-4' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='48' cy='22' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%230185E4%27/%3E%3Ctext x=%2732%27 y=%2745%27 text-anchor=%27middle%27 font-family=%27Georgia,serif%27 font-size=%2740%27 font-weight=%27bold%27 fill=%27%23fff%27%3ES%3C/text%3E%3C/svg%3E">
 <style>
   /* Playful Wrapped aesthetic rooted in slsknet.org's identity:
      sky-blue #51B2FF → #0185E4, pale sky #D7EBFF, warm orange #E6742F peaks,
@@ -31,8 +31,8 @@
     font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
     margin:0;padding:24px 16px 40px;color:var(--ink);line-height:1.45;
     background-color:#f4f9fe;
-    background-image:radial-gradient(#cce2f4 1px,transparent 1px);
-    background-size:20px 20px;
+    background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22360%22%20height=%22280%22%20viewBox=%220%200%20360%20280%22%3E%3Cdefs%3E%3Cpattern%20id=%22g%22%20width=%2210%22%20height=%2210%22%20patternUnits=%22userSpaceOnUse%22%3E%3Ccircle%20cx=%225%22%20cy=%225%22%20r=%221%22%20fill=%22%23d7e8f6%22/%3E%3C/pattern%3E%3C/defs%3E%3Crect%20width=%22100%25%22%20height=%22100%25%22%20fill=%22url%28%23g%29%22/%3E%3Cpath%20d=%22M95%2025h.01%20M105%2025h.01%20M95%2035h.01%20M105%2035h.01%20M115%2035h.01%20M125%2035h.01%20M105%2045h.01%20M115%2045h.01%20M125%2045h.01%20M135%2045h.01%20M145%2045h.01%20M155%2045h.01%20M105%2055h.01%20M115%2055h.01%20M125%2055h.01%20M135%2055h.01%20M145%2055h.01%20M155%2055h.01%20M165%2055h.01%20M175%2055h.01%20M115%2065h.01%20M125%2065h.01%20M135%2065h.01%20M145%2065h.01%20M155%2065h.01%20M165%2065h.01%20M175%2065h.01%20M185%2065h.01%20M195%2065h.01%20M245%2065h.01%20M255%2065h.01%20M265%2065h.01%20M125%2075h.01%20M135%2075h.01%20M145%2075h.01%20M155%2075h.01%20M165%2075h.01%20M175%2075h.01%20M185%2075h.01%20M195%2075h.01%20M205%2075h.01%20M215%2075h.01%20M235%2075h.01%20M245%2075h.01%20M255%2075h.01%20M265%2075h.01%20M275%2075h.01%20M135%2085h.01%20M145%2085h.01%20M155%2085h.01%20M165%2085h.01%20M175%2085h.01%20M185%2085h.01%20M195%2085h.01%20M205%2085h.01%20M215%2085h.01%20M225%2085h.01%20M235%2085h.01%20M245%2085h.01%20M255%2085h.01%20M265%2085h.01%20M275%2085h.01%20M85%2095h.01%20M95%2095h.01%20M105%2095h.01%20M115%2095h.01%20M125%2095h.01%20M135%2095h.01%20M145%2095h.01%20M155%2095h.01%20M165%2095h.01%20M175%2095h.01%20M185%2095h.01%20M195%2095h.01%20M205%2095h.01%20M215%2095h.01%20M225%2095h.01%20M235%2095h.01%20M245%2095h.01%20M255%2095h.01%20M265%2095h.01%20M95%20105h.01%20M105%20105h.01%20M115%20105h.01%20M125%20105h.01%20M135%20105h.01%20M145%20105h.01%20M155%20105h.01%20M165%20105h.01%20M175%20105h.01%20M185%20105h.01%20M195%20105h.01%20M205%20105h.01%20M215%20105h.01%20M225%20105h.01%20M235%20105h.01%20M245%20105h.01%20M255%20105h.01%20M105%20115h.01%20M115%20115h.01%20M125%20115h.01%20M135%20115h.01%20M145%20115h.01%20M155%20115h.01%20M165%20115h.01%20M175%20115h.01%20M185%20115h.01%20M195%20115h.01%20M205%20115h.01%20M215%20115h.01%20M225%20115h.01%20M235%20115h.01%20M245%20115h.01%20M115%20125h.01%20M125%20125h.01%20M135%20125h.01%20M145%20125h.01%20M155%20125h.01%20M165%20125h.01%20M175%20125h.01%20M185%20125h.01%20M195%20125h.01%20M205%20125h.01%20M215%20125h.01%20M225%20125h.01%20M235%20125h.01%20M95%20135h.01%20M105%20135h.01%20M115%20135h.01%20M125%20135h.01%20M135%20135h.01%20M145%20135h.01%20M155%20135h.01%20M165%20135h.01%20M175%20135h.01%20M185%20135h.01%20M195%20135h.01%20M205%20135h.01%20M215%20135h.01%20M225%20135h.01%20M75%20145h.01%20M85%20145h.01%20M95%20145h.01%20M105%20145h.01%20M115%20145h.01%20M125%20145h.01%20M135%20145h.01%20M145%20145h.01%20M155%20145h.01%20M165%20145h.01%20M175%20145h.01%20M185%20145h.01%20M85%20155h.01%20M95%20155h.01%20M105%20155h.01%20M115%20155h.01%20M125%20155h.01%20M135%20155h.01%20M145%20155h.01%20M155%20155h.01%20M165%20155h.01%20M105%20165h.01%20M115%20165h.01%20M125%20165h.01%20M135%20165h.01%20M145%20165h.01%20M155%20165h.01%20M275%20165h.01%20M285%20165h.01%20M275%20175h.01%20M285%20175h.01%20M295%20175h.01%20M305%20175h.01%20M285%20185h.01%20M295%20185h.01%20M305%20185h.01%20M315%20185h.01%20M325%20185h.01%20M335%20185h.01%20M285%20195h.01%20M295%20195h.01%20M305%20195h.01%20M315%20195h.01%20M325%20195h.01%20M335%20195h.01%20M345%20195h.01%20M355%20195h.01%20M295%20205h.01%20M305%20205h.01%20M315%20205h.01%20M325%20205h.01%20M335%20205h.01%20M345%20205h.01%20M355%20205h.01%20M5%20205h.01%20M15%20205h.01%20M65%20205h.01%20M75%20205h.01%20M85%20205h.01%20M305%20215h.01%20M315%20215h.01%20M325%20215h.01%20M335%20215h.01%20M345%20215h.01%20M355%20215h.01%20M5%20215h.01%20M15%20215h.01%20M25%20215h.01%20M35%20215h.01%20M55%20215h.01%20M65%20215h.01%20M75%20215h.01%20M85%20215h.01%20M95%20215h.01%20M315%20225h.01%20M325%20225h.01%20M335%20225h.01%20M345%20225h.01%20M355%20225h.01%20M5%20225h.01%20M15%20225h.01%20M25%20225h.01%20M35%20225h.01%20M45%20225h.01%20M55%20225h.01%20M65%20225h.01%20M75%20225h.01%20M85%20225h.01%20M95%20225h.01%20M265%20235h.01%20M275%20235h.01%20M285%20235h.01%20M295%20235h.01%20M305%20235h.01%20M315%20235h.01%20M325%20235h.01%20M335%20235h.01%20M345%20235h.01%20M355%20235h.01%20M5%20235h.01%20M15%20235h.01%20M25%20235h.01%20M35%20235h.01%20M45%20235h.01%20M55%20235h.01%20M65%20235h.01%20M75%20235h.01%20M85%20235h.01%20M275%20245h.01%20M285%20245h.01%20M295%20245h.01%20M305%20245h.01%20M315%20245h.01%20M325%20245h.01%20M335%20245h.01%20M345%20245h.01%20M355%20245h.01%20M5%20245h.01%20M15%20245h.01%20M25%20245h.01%20M35%20245h.01%20M45%20245h.01%20M55%20245h.01%20M65%20245h.01%20M75%20245h.01%20M285%20255h.01%20M295%20255h.01%20M305%20255h.01%20M315%20255h.01%20M325%20255h.01%20M335%20255h.01%20M345%20255h.01%20M355%20255h.01%20M5%20255h.01%20M15%20255h.01%20M25%20255h.01%20M35%20255h.01%20M45%20255h.01%20M55%20255h.01%20M65%20255h.01%20M295%20265h.01%20M305%20265h.01%20M315%20265h.01%20M325%20265h.01%20M335%20265h.01%20M345%20265h.01%20M355%20265h.01%20M5%20265h.01%20M15%20265h.01%20M25%20265h.01%20M35%20265h.01%20M45%20265h.01%20M55%20265h.01%20M275%20275h.01%20M285%20275h.01%20M295%20275h.01%20M305%20275h.01%20M315%20275h.01%20M325%20275h.01%20M335%20275h.01%20M345%20275h.01%20M355%20275h.01%20M5%20275h.01%20M15%20275h.01%20M25%20275h.01%20M35%20275h.01%20M45%20275h.01%20M255%205h.01%20M265%205h.01%20M275%205h.01%20M285%205h.01%20M295%205h.01%20M305%205h.01%20M315%205h.01%20M325%205h.01%20M335%205h.01%20M345%205h.01%20M355%205h.01%20M5%205h.01%20M265%2015h.01%20M275%2015h.01%20M285%2015h.01%20M295%2015h.01%20M305%2015h.01%20M315%2015h.01%20M325%2015h.01%20M335%2015h.01%20M345%2015h.01%20M285%2025h.01%20M295%2025h.01%20M305%2025h.01%20M315%2025h.01%20M325%2025h.01%20M335%2025h.01%22%20stroke=%22%2396c5ec%22%20stroke-width=%224.2%22%20stroke-linecap=%22round%22%20opacity=%220.68%22/%3E%3C/svg%3E");
+    background-size:360px 280px;
   }
   .wrap{max-width:880px;margin:0 auto}
   h1,h2,h3{font-family:Georgia,'Times New Roman',serif;letter-spacing:-.01em}
@@ -41,10 +41,9 @@
 
   /* Animations */
   @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-  @keyframes floatSlow{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
   @keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
   .anim-in{animation:fadeUp .35s cubic-bezier(.2,.8,.2,1) both}
-  @media (prefers-reduced-motion:reduce){.anim-in,.bird-float{animation:none!important}}
+  @media (prefers-reduced-motion:reduce){.anim-in{animation:none!important}}
 
   /* ============ UPLOAD VIEW ============ */
   .upload-hero{
@@ -56,13 +55,6 @@
     content:"";position:absolute;right:-60px;top:-60px;width:260px;height:260px;border-radius:50%;
     background:radial-gradient(circle,rgba(255,255,255,.22),transparent 70%);pointer-events:none;
   }
-  .upload-hero-top{display:flex;align-items:center;gap:14px;margin-bottom:10px}
-  .brand-badge{
-    width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.18);
-    border:1px solid rgba(255,255,255,.35);display:grid;place-items:center;flex-shrink:0;
-    backdrop-filter:blur(4px);
-  }
-  .bird-float{animation:floatSlow 4s ease-in-out infinite}
   .upload-hero h1{font-size:2.4rem;line-height:1.05;margin:0;color:#fff;text-shadow:0 2px 6px rgba(10,50,90,.2)}
   .upload-hero .lead{margin:8px 0 0;color:#e8f5ff;font-size:1.02rem;max-width:600px}
   .feature-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -154,9 +146,6 @@
   .hero::before{
     content:"";position:absolute;right:-40px;bottom:-70px;width:260px;height:260px;border-radius:50%;
     background:radial-gradient(circle,rgba(255,255,255,.22),transparent 70%);pointer-events:none;
-  }
-  .hero-watermark{
-    position:absolute;right:20px;top:18px;width:130px;height:130px;opacity:.14;pointer-events:none;
   }
   .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;position:relative;z-index:1}
   .hero h1{font-size:2.55rem;line-height:1.05;margin:0;color:#fff;text-shadow:0 2px 6px rgba(10,50,90,.2)}
@@ -318,13 +307,7 @@
   @media (max-width:640px){
     .duo{grid-template-columns:1fr}
     .upload-hero h1,.hero h1{font-size:1.95rem}
-    .hero-watermark{width:88px;height:88px;right:12px;top:12px}
-    .bar-chart .col span{font-size:.6rem}
-    .story-card{min-height:480px}
-    .story-big{font-size:2rem}
-    .story-stat{font-size:2.6rem}
-  }
-</style>
+  </style>
 </head>
 <body>
 <div class="wrap">
@@ -332,18 +315,7 @@
 <!-- ============ UPLOAD VIEW ============ -->
 <div id="upload-view" class="anim-in">
   <div class="upload-hero">
-    <div class="upload-hero-top">
-      <div class="brand-badge">
-        <svg class="bird-float" width="32" height="32" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <path d="M12 41c9-18 17-20 26-9 5 6 10 4 14-5" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-          <path d="M22 46c8-6 18-5 27 2" stroke="#D7EBFF" stroke-width="4" stroke-linecap="round"/>
-          <circle cx="49" cy="20" r="4.5" fill="#fff"/>
-        </svg>
-      </div>
-      <div>
-        <h1>Soulseek Wrapped</h1>
-      </div>
-    </div>
+    <h1>Soulseek Wrapped</h1>
     <p class="lead">Your slskd year in review — uncover your share ratio, busiest nights, top files, and loyal peers.</p>
     <div class="feature-chips">
       <span>Story Slides</span>
@@ -395,11 +367,6 @@
 <!-- ============ RECAP VIEW ============ -->
 <div id="recap-view" hidden>
   <div class="hero anim-in">
-    <svg class="hero-watermark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <path d="M10 42c10-20 19-22 29-10 5 6 11 4 15-6" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
-      <path d="M20 48c9-6 20-5 30 3" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="51" cy="19" r="5" fill="#fff"/>
-    </svg>
     <div class="hero-top">
       <div>
         <h1 id="hero-title">Your Soulseek<br>Wrapped</h1>
