@@ -250,7 +250,7 @@ function payloadToView(payload) {
 // ---- DOM rendering (browser only) ----
 let DATA = null, dir = "upload", anon = false, SHARED_PAYLOAD = null;
 
-const OUTCOME_COLORS = { succeeded: "#4ade80", errored: "#f87171", timed_out: "#fbbf24", rejected: "#9ca3af", aborted: "#6b7280", other: "#a78bfa" };
+const OUTCOME_COLORS = { succeeded: "#2fbf71", errored: "#e5484d", timed_out: "#f5a623", rejected: "#9ca3af", aborted: "#6b7280", other: "#a78bfa" };
 const fmtSpeed = (bps) => (bps ? (bps / 1e6).toFixed(2) + " MB/s" : "—");
 const shortDate = (iso) => (iso || "").slice(5).replace("-", "/");
 
@@ -332,9 +332,20 @@ function render() {
     </div>`;
 }
 
+function enteredUsername() {
+  const el = typeof document !== "undefined" ? document.getElementById("username") : null;
+  return el ? el.value.trim() : "";
+}
+
 function showData(data, sourceLabel, note) {
   DATA = data;
   SHARED_PAYLOAD = null;
+  // The username box, when filled in, names the Wrapped — it is the user's
+  // own handle, so it is shown as-is and carried into share links.
+  const name = enteredUsername();
+  data.source = data.source || { client: "slskd" };
+  if (name) data.source.username = name;
+  else if (!data.source.username) data.source.username = "your library";
   const stamps = data.transfers.map((t) => t.requested_at).filter(Boolean);
   const range = stamps.length ? `${stamps[0].slice(0, 10)} → ${stamps[stamps.length - 1].slice(0, 10)}` : "no dated transfers";
   document.getElementById("status").innerHTML =
