@@ -257,33 +257,6 @@ function computeStats(transfers, direction) {
   };
 }
 
-// Playful P2P persona derived from real transfer patterns.
-function computePersona(ov, up, down) {
-  const topExt = ((up.fileTypes[0] || down.fileTypes[0] || [])[0] || "").toLowerCase();
-  const isLossless = ["flac", "wav", "aiff", "alac", "ape"].includes(topExt);
-  if (ov.uploadOnly) return { title: "Pure Seeder Legend", blurb: "All give, no take — keeping the network alive." };
-  if (ov.shareRatio !== null && ov.shareRatio >= 2.0) {
-    return isLossless
-      ? { title: "Lossless Patron", blurb: `Sharing ${ov.shareRatio.toFixed(1)}× more than you fetch, mostly in crisp .${topExt}.` }
-      : { title: "Generous Archivist", blurb: `Uploading ${ov.shareRatio.toFixed(1)}× more data than you download.` };
-  }
-  if (ov.shareRatio !== null && ov.shareRatio >= 0.85) {
-    return { title: "Balanced Trader", blurb: "Giving back right alongside every crate-digging run." };
-  }
-  const combinedHours = new Array(24).fill(0);
-  if (up.byHour) up.byHour.forEach((v, i) => { combinedHours[i] += v; });
-  if (down.byHour) down.byHour.forEach((v, i) => { combinedHours[i] += v; });
-  const maxH = Math.max(0, ...combinedHours);
-  const peakH = maxH > 0 ? combinedHours.indexOf(maxH) : 12;
-  if (peakH >= 22 || peakH < 5) {
-    return { title: "Midnight Crate-Digger", blurb: "Your Soulseek queues come alive after dark." };
-  }
-  if (isLossless) {
-    return { title: "Hi-Fi Collector", blurb: `Hunting down pristine .${topExt} gems across the network.` };
-  }
-  return { title: "Dedicated Explorer", blurb: `Connected with ${fmtN(up.peers + down.peers)} peers across Soulseek.` };
-}
-
 // Fill zero-transfer days and auto-bucket into day / week / month so long
 // spans (like a full year) don't crush the bar chart.
 function bucketTimeline(byDay) {
@@ -370,13 +343,6 @@ function fmtHour(h) {
   if (n < 12) return n + "a";
   if (n === 12) return "12p";
   return (n - 12) + "p";
-}
-
-function timePersona(peakHour) {
-  if (peakHour >= 22 || peakHour < 5) return "Night Owl";
-  if (peakHour < 11) return "Early Bird";
-  if (peakHour < 17) return "Daytime Sharer";
-  return "Evening Regular";
 }
 
 // ---- Shareable links ----
@@ -629,13 +595,6 @@ function viewMeta() {
 function renderHero() {
   const m = viewMeta();
   const ov = currentOverall();
-  const up = currentStats("upload");
-  const down = currentStats("download");
-  const persona = computePersona(ov, up, down);
-
-  const personaEl = document.getElementById("hero-persona");
-  personaEl.textContent = `✦ ${persona.title}`;
-  personaEl.hidden = false;
 
   document.getElementById("hero-title").innerHTML = m.year
     ? `Your ${esc(m.year)} Soulseek<br>Wrapped`
@@ -704,7 +663,7 @@ function renderRhythm(byHour, byDow) {
   const peakDow = byDow.indexOf(dowMax);
   return `<div class="duo duo-wrap">
     <div class="panel anim-in">
-      <h3>By hour (UTC) <small>${esc(timePersona(peakHour))} · ${esc(fmtHour(peakHour))}</small></h3>
+      <h3>By hour (UTC) <small>Peak ${esc(fmtHour(peakHour))}</small></h3>
       <div class="bar-chart dense mini">${byHour.map((c, h) => {
         const cls = c === 0 ? " zero" : (h === peakHour ? " hot" : "");
         const pct = hourMax && c > 0 ? Math.max(5, (c / hourMax) * 100) : 2;
@@ -799,7 +758,6 @@ function buildStorySlides() {
   const ov = currentOverall();
   const up = currentStats("upload");
   const down = currentStats("download");
-  const persona = computePersona(ov, up, down);
   const maskOnDisplay = !DATA.shared && anon;
   const primary = up.succeeded >= down.succeeded ? { s: up, verb: "shared", label: "uploads" } : { s: down, verb: "fetched", label: "downloads" };
   const topFile = primary.s.topFiles[0];
@@ -817,10 +775,10 @@ function buildStorySlides() {
     },
     {
       theme: "theme-orange",
-      eyebrow: "Your P2P Persona",
-      big: persona.title,
+      eyebrow: "Give & Take",
+      big: ov.uploadOnly ? "Uploads only" : "Share ratio",
       stat: ov.shareRatio !== null ? `${ov.shareRatio.toFixed(2)}×` : (ov.uploadOnly ? "∞" : "—"),
-      sub: `${persona.blurb} (${fmtBytes(ov.uploadBytes)} up · ${fmtBytes(ov.downloadBytes)} down)`,
+      sub: `${fmtBytes(ov.uploadBytes)} uploaded · ${fmtBytes(ov.downloadBytes)} downloaded`,
       chip: ov.activeDays ? `${fmtN(ov.activeDays)} active days` : "",
     },
   ];
@@ -843,11 +801,11 @@ function buildStorySlides() {
     const peakHour = primary.s.byHour ? primary.s.byHour.indexOf(Math.max(...primary.s.byHour)) : null;
     slides.push({
       theme: "theme-mint",
-      eyebrow: "Peak Soulseek Energy",
-      big: `${primary.s.busiest} was your busiest day`,
+      eyebrow: "Busiest Day",
+      big: `${primary.s.busiest} was your peak`,
       stat: `${fmtN(primary.s.busiestCount)}`,
       sub: `completed ${primary.label} in a single day` + (ov.longestStreak > 1 ? `, with a ${fmtN(ov.longestStreak)}-day active streak.` : "."),
-      chip: peakHour !== null ? `${timePersona(peakHour)} · Peak ${fmtHour(peakHour)} UTC` : "",
+      chip: peakHour !== null ? `Peak hour: ${fmtHour(peakHour)} UTC` : "",
     });
   }
 
@@ -939,32 +897,21 @@ function renderShareCardPNG() {
   const ov = currentOverall();
   const up = currentStats("upload");
   const down = currentStats("download");
-  const persona = computePersona(ov, up, down);
   const maskOnDisplay = !DATA.shared && anon;
 
-  // Persona pill in header
-  ctx.font = "700 15px system-ui, -apple-system, sans-serif";
-  const pillText = `✦  ${persona.title.toUpperCase()}`;
-  const pillW = ctx.measureText(pillText).width + 28;
-  drawRoundedRect(ctx, 48, 22, pillW, 28, 14);
-  ctx.fillStyle = "rgba(255,255,255,0.22)";
-  ctx.fill();
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(pillText, 62, 41);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 50px Georgia, 'Times New Roman', serif";
-  ctx.fillText(m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped", 48, 102);
+  ctx.font = "bold 52px Georgia, 'Times New Roman', serif";
+  ctx.fillText(m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped", 48, 82);
 
   ctx.fillStyle = "#e8f5ff";
-  ctx.font = "700 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText(truncateCanvasText(ctx, m.username, 700), 48, 136);
+  ctx.font = "700 24px system-ui, -apple-system, sans-serif";
+  ctx.fillText(truncateCanvasText(ctx, m.username, 700), 48, 122);
 
   ctx.fillStyle = "#d9effe";
-  ctx.font = "17px system-ui, -apple-system, sans-serif";
+  ctx.font = "18px system-ui, -apple-system, sans-serif";
   const rangeStr = m.range ? `${m.range[0]} → ${m.range[1]}  ·  ` : "";
   const ratioStr = ov.shareRatio !== null ? `  ·  Share ratio ${ov.shareRatio.toFixed(2)}×` : "";
-  ctx.fillText(`${rangeStr}${fmtN(m.total)} transfers${ratioStr}`, 48, 166);
+  ctx.fillText(`${rangeStr}${fmtN(m.total)} transfers${ratioStr}`, 48, 156);
 
   // Two summary columns: Uploads & Downloads
   const cols = [
@@ -1320,7 +1267,7 @@ if (typeof document !== "undefined") {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     basename, folderOf, extension, parseTs, outcomeFrom, directionFrom, isWalMode,
-    rowsToTransfers, buildTransfersQuery, computeStats, computeOverall, computePersona,
+    rowsToTransfers, buildTransfersQuery, computeStats, computeOverall,
     bucketTimeline, fmtBytes, fmtSpeed, esc, buildSharePayload, encodeShare, decodeShare, sanitizePayload,
   };
 }
