@@ -592,14 +592,20 @@ function viewMeta() {
   };
 }
 
+function fmtHandle(name) {
+  const s = String(name || "").trim();
+  if (!s || s === "your library" || s === "someone's library" || s === "shared Wrapped") return s || "your library";
+  return s.startsWith("@") ? s : "@" + s;
+}
+
 function renderHero() {
   const m = viewMeta();
   const ov = currentOverall();
 
-  document.getElementById("hero-title").innerHTML = m.year
-    ? `Your ${esc(m.year)} Soulseek<br>Wrapped`
-    : "Your Soulseek<br>Wrapped";
-  document.getElementById("hero-sub").textContent = m.username;
+  document.getElementById("hero-title").textContent = m.year
+    ? `Your ${m.year} Soulseek Wrapped`
+    : "Your Soulseek Wrapped";
+  document.getElementById("hero-sub").textContent = fmtHandle(m.username);
   document.getElementById("hero-meta").textContent =
     (m.range ? `${m.range[0]} → ${m.range[1]} · ` : "") + `${fmtN(m.total)} transfers · ${DATA.source?.client || "slskd"}`;
 
@@ -768,7 +774,7 @@ function buildStorySlides() {
     {
       theme: "theme-blue",
       eyebrow: m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped",
-      big: m.username,
+      big: fmtHandle(m.username),
       stat: fmtN(up.succeeded + down.succeeded),
       sub: `completed transfers moving ${fmtBytes(ov.uploadBytes + ov.downloadBytes)} across the network.`,
       chip: m.range ? `${m.range[0]} → ${m.range[1]}` : "slskd history",
@@ -903,7 +909,7 @@ function renderShareCardPNG() {
 
   ctx.fillStyle = "#e8f5ff";
   ctx.font = "700 24px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(truncateCanvasText(ctx, m.username, 700), 48, 122);
+  ctx.fillText(truncateCanvasText(ctx, fmtHandle(m.username), 700), 48, 122);
 
   ctx.fillStyle = "#d6eeff";
   ctx.font = "600 17px ui-monospace, SFMono-Regular, Menlo, monospace";
