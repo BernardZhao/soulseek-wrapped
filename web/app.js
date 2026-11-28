@@ -1044,7 +1044,6 @@ function syncRecapControls() {
     return;
   }
   bar.hidden = false;
-  document.getElementById("recap-username").value = DATA.source?.username === "your library" ? "" : (DATA.source?.username || "");
   document.getElementById("recap-anon").checked = anon;
   document.getElementById("recap-hide-folders").checked = hideFolders;
 }
@@ -1191,13 +1190,6 @@ if (typeof document !== "undefined") {
   document.getElementById("recap-hide-folders").addEventListener("change", (e) => {
     hideFolders = e.target.checked;
     render();
-  });
-  document.getElementById("recap-username").addEventListener("input", (e) => {
-    if (!DATA || DATA.shared) return;
-    const val = e.target.value.trim();
-    document.getElementById("username").value = val;
-    DATA.source.username = val || "your library";
-    renderHero();
   });
   document.getElementById("year-filter").addEventListener("change", (e) => {
     selectedYear = e.target.value;
