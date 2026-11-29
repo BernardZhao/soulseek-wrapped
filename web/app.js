@@ -607,7 +607,7 @@ function renderHero() {
     : "Your Soulseek Wrapped";
   document.getElementById("hero-sub").textContent = fmtHandle(m.username);
   document.getElementById("hero-meta").textContent =
-    (m.range ? `${m.range[0]} → ${m.range[1]} · ` : "") + `${fmtN(m.total)} transfers · ${DATA.source?.client || "slskd"}`;
+    (m.range ? `${m.range[0]} → ${m.range[1]} · ` : "") + `${fmtN(m.total)} transfers`;
 
   const pills = [];
   if (ov.shareRatio !== null) pills.push({ text: `Share ratio ${ov.shareRatio.toFixed(2)}×`, accent: true });
@@ -777,7 +777,7 @@ function buildStorySlides() {
       big: fmtHandle(m.username),
       stat: fmtN(up.succeeded + down.succeeded),
       sub: `completed transfers moving ${fmtBytes(ov.uploadBytes + ov.downloadBytes)} across the network.`,
-      chip: m.range ? `${m.range[0]} → ${m.range[1]}` : "slskd history",
+      chip: m.range ? `${m.range[0]} → ${m.range[1]}` : "",
     },
     {
       theme: "theme-orange",
