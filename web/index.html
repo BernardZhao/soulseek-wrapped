@@ -100,14 +100,6 @@
   }
   .dropzone input[type=file]{display:none}
 
-  .privacy-pill{
-    display:inline-flex;align-items:center;gap:8px;font-size:.82rem;font-weight:700;
-    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-    color:#14532d;background:rgba(232,252,237,.82);border:1.5px solid rgba(134,239,172,.8);padding:5px 12px;border-radius:999px;margin-bottom:14px;
-    box-shadow:0 4px 10px rgba(22,163,74,.1);
-  }
-  .privacy-pill i{width:8px;height:8px;border-radius:50%;background:#16a34a;display:inline-block}
-
   .picker-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:6px}
   .picker-row .field{flex:1;min-width:210px}
   .picker input[type=text],select.ctrl{
@@ -399,8 +391,6 @@
   </div>
 
   <div class="picker">
-    <div class="privacy-pill"><i></i> 100% in your browser via SQLite WASM — 0 bytes ever uploaded</div>
-
     <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose or drop transfers.db or wrapped-data.json">
       <div class="dz-icon" aria-hidden="true">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
