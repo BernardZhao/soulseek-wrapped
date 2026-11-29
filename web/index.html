@@ -23,8 +23,8 @@
     --slsk-slate:rgba(39,59,80,.84);
     --ink:#13283d;
     --muted:#45607a;
-    --glass:rgba(255,255,255,.46);
-    --glass-strong:rgba(255,255,255,.64);
+    --glass:rgba(255,255,255,.60);
+    --glass-strong:rgba(255,255,255,.76);
     --glass-border:rgba(255,255,255,.88);
     --glass-ring:rgba(130,188,235,.48);
     --float-shadow:0 0 0 1px var(--glass-ring),0 10px 26px rgba(15,60,110,.11),inset 0 1px 0 rgba(255,255,255,.95);
@@ -64,7 +64,6 @@
   .upload-hero{
     position:relative;border-radius:16px;padding:28px 28px 26px;margin-bottom:18px;
     background:rgba(1,133,228,.76);
-    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
     color:#fff;border:1.5px solid rgba(255,255,255,.5);
     box-shadow:0 0 0 1px rgba(1,105,190,.35),0 14px 32px rgba(1,105,190,.22),inset 0 1px 0 rgba(255,255,255,.4);
   }
@@ -74,7 +73,6 @@
 
   .picker{
     background:var(--glass);
-    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
     border:1.5px solid var(--glass-border);border-radius:16px;padding:22px;
     box-shadow:var(--float-shadow);
   }
@@ -164,7 +162,6 @@
   }
   details{
     color:var(--muted);margin-top:18px;background:var(--glass);
-    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
     border:1.5px solid var(--glass-border);border-radius:14px;padding:12px 16px;
     box-shadow:var(--float-shadow);
   }
@@ -177,7 +174,6 @@
   .hero{
     position:relative;border-radius:16px;padding:26px 26px;margin:4px 0 16px;
     background:rgba(1,133,228,.76);
-    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
     color:#fff;border:1.5px solid rgba(255,255,255,.5);
     box-shadow:0 0 0 1px rgba(1,105,190,.35),0 14px 32px rgba(1,105,190,.22),inset 0 1px 0 rgba(255,255,255,.4);
   }
@@ -225,7 +221,6 @@
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin:14px 0}
   .card{
     background:var(--glass);
-    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
     border:1.5px solid var(--glass-border);border-radius:14px;padding:15px 14px;
     box-shadow:var(--float-shadow);
     transition:transform .14s;
@@ -249,7 +244,6 @@
   .highlights{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px;margin:14px 0}
   .hl{
     background:var(--glass);
-    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
     border:1.5px solid var(--glass-border);border-radius:14px;padding:13px 15px;
     box-shadow:var(--float-shadow);transition:transform .14s;
   }
@@ -261,7 +255,6 @@
   /* ============ PANELS & CHARTS ============ */
   .panel{
     background:var(--glass);
-    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
     border:1.5px solid var(--glass-border);border-radius:16px;padding:18px;margin:14px 0;
     box-shadow:var(--float-shadow);
   }
@@ -333,7 +326,7 @@
 
   /* ============ WRAPPED STORY MODAL ============ */
   .story-overlay{
-    position:fixed;inset:0;z-index:100;background:rgba(24,48,74,.68);backdrop-filter:blur(8px);
+    position:fixed;inset:0;z-index:100;background:rgba(24,48,74,.68);
     display:grid;place-items:center;padding:16px;
   }
   .story-overlay[hidden]{display:none}
