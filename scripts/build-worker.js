@@ -20,6 +20,16 @@ const appHash = crypto.createHash("sha256").update(appJs).digest("hex").slice(0,
 const indexHtml = fs
   .readFileSync(path.join(root, "web/index.html"), "utf8")
   .replace('src="app.js"', `src="app.js?v=${appHash}"`);
+const robotsTxt = "User-agent: *\nAllow: /\nSitemap: https://soulseek-wrapped.nymori.com/sitemap.xml\n";
+const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://soulseek-wrapped.nymori.com/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+`;
 const files = {
   "/": ["text/html; charset=utf-8", indexHtml],
   "/index.html": ["text/html; charset=utf-8", indexHtml],
@@ -28,6 +38,8 @@ const files = {
     "application/json; charset=utf-8",
     fs.readFileSync(path.join(root, "web/sample-wrapped-data.json"), "utf8"),
   ],
+  "/robots.txt": ["text/plain; charset=utf-8", robotsTxt],
+  "/sitemap.xml": ["application/xml; charset=utf-8", sitemapXml],
 };
 const entries = Object.entries(files).map(([route, [type, body]]) => {
   return `  ${JSON.stringify(route)}: { type: ${JSON.stringify(type)}, body: ${JSON.stringify(body)} },`;
