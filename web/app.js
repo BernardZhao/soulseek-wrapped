@@ -652,7 +652,7 @@ function renderTimeline(byDay, label) {
       const showLbl = idx === 0 || idx === buckets.length - 1 || idx % step === 0;
       const cls = b.count === 0 ? " zero" : (b.key === hotKey && max > 0 ? " hot" : "");
       const pct = max && b.count > 0 ? Math.max(5, (b.count / max) * 100) : 2;
-      return `<div class="col${cls}" title="${esc(b.key)}: ${fmtN(b.count)}">
+      return `<div class="col${cls}" data-tip="${esc(b.key)}: ${fmtN(b.count)} ${esc(label.toLowerCase())}">
         <i style="height:${pct}%"></i>
         <span>${showLbl ? esc(b.label) : ""}</span>
       </div>`;
@@ -673,7 +673,7 @@ function renderRhythm(byHour, byDow) {
       <div class="bar-chart dense mini">${byHour.map((c, h) => {
         const cls = c === 0 ? " zero" : (h === peakHour ? " hot" : "");
         const pct = hourMax && c > 0 ? Math.max(5, (c / hourMax) * 100) : 2;
-        return `<div class="col${cls}" title="${esc(fmtHour(h))} UTC: ${fmtN(c)}">
+        return `<div class="col${cls}" data-tip="${esc(fmtHour(h))} UTC: ${fmtN(c)}">
           <i style="height:${pct}%"></i>
           <span>${h % 6 === 0 ? esc(fmtHour(h)) : ""}</span>
         </div>`;
@@ -684,7 +684,7 @@ function renderRhythm(byHour, byDow) {
       <div class="bar-chart mini">${byDow.map((c, i) => {
         const cls = c === 0 ? " zero" : (i === peakDow ? " hot" : "");
         const pct = dowMax && c > 0 ? Math.max(5, (c / dowMax) * 100) : 2;
-        return `<div class="col${cls}" title="${esc(DOW_LABELS[i])}: ${fmtN(c)}">
+        return `<div class="col${cls}" data-tip="${esc(DOW_LABELS[i])}: ${fmtN(c)}">
           <i style="height:${pct}%"></i>
           <span>${esc(DOW_LABELS[i])}</span>
         </div>`;
@@ -753,7 +753,7 @@ function render() {
     ${hbars("File formats", s.fileTypes, (v) => fmtN(v), (v) => Math.round((v / totalOk) * 100) + "%", true)}
     ${showFolders ? hbars("Top folders", s.topFolders, (v) => fmtN(v)) : ""}
     <div class="panel anim-in"><h3>Transfer outcomes <small>${fmtN(s.attempted)} attempted</small></h3>
-      <div class="seg">${outcomeEntries.map(([k, v]) => `<i title="${esc(k)}: ${fmtN(v)}" style="width:${(v / outcomeTotal) * 100}%;background:${OUTCOME_COLORS[k] || "#8b5cf6"}"></i>`).join("")}</div>
+      <div class="seg">${outcomeEntries.map(([k, v]) => `<i data-tip="${esc(k)}: ${fmtN(v)}" style="width:${(v / outcomeTotal) * 100}%;background:${OUTCOME_COLORS[k] || "#8b5cf6"}"></i>`).join("")}</div>
       <div class="legend">${outcomeEntries.map(([k, v]) => `<span><b style="background:${OUTCOME_COLORS[k] || "#8b5cf6"}"></b>${esc(k)} ${fmtN(v)}</span>`).join("")}</div>
     </div>`;
 }
@@ -1206,6 +1206,21 @@ if (typeof document !== "undefined") {
   document.getElementById("tab-up").addEventListener("click", () => { dir = "upload"; tab(); });
   document.getElementById("tab-down").addEventListener("click", () => { dir = "download"; tab(); });
   document.getElementById("export-png").addEventListener("click", () => renderShareCardPNG());
+
+  // Instant hover tooltip for bar charts and outcome segments
+  const chartTip = document.getElementById("chart-tip");
+  const recapEl = document.getElementById("recap");
+  recapEl.addEventListener("pointermove", (e) => {
+    const target = e.target.closest("[data-tip]");
+    if (!target) { chartTip.hidden = true; return; }
+    chartTip.textContent = target.dataset.tip;
+    chartTip.hidden = false;
+    const x = Math.max(70, Math.min(window.innerWidth - 70, e.clientX));
+    const y = Math.max(36, e.clientY);
+    chartTip.style.left = x + "px";
+    chartTip.style.top = y + "px";
+  });
+  recapEl.addEventListener("pointerleave", () => { chartTip.hidden = true; });
 
   // Wrapped Story modal controls
   document.getElementById("play-story").addEventListener("click", openStory);

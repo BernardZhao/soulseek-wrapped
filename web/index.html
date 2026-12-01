@@ -319,6 +319,14 @@
   }
   .site-footer code{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);color:#93d4ff;padding:1px 6px}
   .site-footer a{color:#93d4ff;text-decoration:underline;text-underline-offset:3px}
+  .chart-tip{
+    position:fixed;z-index:90;pointer-events:none;
+    background:#162638;color:#fff;border:1.5px solid rgba(255,255,255,.35);border-radius:8px;
+    padding:5px 9px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;font-weight:700;
+    white-space:nowrap;box-shadow:0 6px 16px rgba(15,35,60,.25);
+    transform:translate(-50%,-100%);margin-top:-10px;
+  }
+  .chart-tip[hidden]{display:none}
 
   /* ============ WRAPPED STORY MODAL ============ */
   .story-overlay{
@@ -485,6 +493,7 @@
   </div>
 </div>
 
+<div id="chart-tip" class="chart-tip" hidden></div>
 <div class="site-footer">Soulseek Wrapped · built from your slskd <code>transfers.db</code> — parsed in your browser, nothing uploaded anywhere · <a href="https://github.com/BernardZhao/soulseek-wrapped" target="_blank" rel="noopener noreferrer">GitHub</a></div>
 
 </div>
