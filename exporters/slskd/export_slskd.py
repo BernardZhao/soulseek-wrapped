@@ -5,8 +5,8 @@ Reads transfers.db READ-ONLY (open it with mode=ro so we can never lock or
 modify the live database — copy the file off the slskd host first and point
 --db at the copy).
 
-What slskd actually stores (verified 2026-11-27 against slskd 0.26.2,
-Transfers table, 2,885 rows):
+What slskd actually stores (verified against slskd 0.26.2,
+Transfers table):
   Direction: 'Upload' / 'Download' (TEXT)
   Username, Filename (Windows-style backslash path, e.g. tracks\\file.mp3),
   Size, BytesTransferred, StateDescription ('Completed, Succeeded',
@@ -100,8 +100,8 @@ def direction_from(value):
 def parse_ts(value):
     if not value:
         return None
-    # slskd stores '2026-11-15 03:19:20.7677248' (no timezone; server local
-    # time in practice UTC on the vault). Normalise to ISO with Z.
+    # slskd stores '2026-11-15 03:19:20.7677248' (no timezone; treat naive
+    # timestamps as UTC). Normalise to ISO with Z.
     # Python's %f takes at most 6 fractional digits; slskd writes 7.
     value = re.sub(r"(\.\d{6})\d+", r"\1", str(value))
     try:

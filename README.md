@@ -39,12 +39,6 @@ python3 -m http.server --directory web 8000
 # open http://localhost:8000, drop in transfers.db (or try the sample data)
 ```
 
-Node test: verified with a throwaway Node harness (not in the repo) that
-parses a real `transfers.db` copy through the page's own code — 786
-uploads / 1,471 downloads, top file and top peer all matching the Python
-exporter — plus a share-link encode/decode round-trip (1,868-char URL on
-real data).
-
 ## Getting your transfers.db
 
 On your slskd host it's in the slskd data directory — in Docker,

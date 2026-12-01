@@ -10,8 +10,7 @@
   keeps only computed stats (totals, top-5 lists, file types, folders,
   daily counts, outcomes) per direction, gzips the JSON with
   `CompressionStream`, base64url-encodes it after a `g.` prefix, and the
-  page renders from `#s=...` on load. Measured on real data (2,885
-  transfers): 1,868-character URL. No server ever sees the data, and a
+  page renders from `#s=...` on load. No server ever sees the data, and a
   link can be re-shared as-is.
 - **File-type agnostic.** No artist/title/genre parsing. Extension (from
   the *last* dot) and folder path are the only content classifications.
@@ -23,25 +22,20 @@
   recent transfers in `transfers.db-wal`, which sql.js cannot apply (it
   loads the main file only). The app reads header bytes 18–19 to detect
   WAL mode and tells the user the data may be slightly stale, with how to
-  get a fresh copy. Verified: the vault copy used in testing was not in
-  WAL mode.
+  get a fresh copy.
 
 ## Verified data source: slskd 0.26.2
 
-Checked 2026-11-27 against the vault's live `transfers.db` (read-only
-copy) and again through the page's own code in Node:
+Schema verified against a live slskd 0.26.2 `transfers.db`:
 
-- Table `Transfers`, 2,885 rows, 2026-11-15 → 2026-11-27.
+- Table `Transfers`.
 - Columns: Direction (TEXT 'Upload'/'Download'), Username, Filename
   (backslash path), Size, BytesTransferred, State, StateDescription,
   RequestedAt, StartedAt, EndedAt, AverageSpeed, Attempts, Removed.
-- Completed/succeeded in that window: 786 uploads (12.8 GB, 183 distinct
-  peers) and 1,471 downloads (33.6 GB, 903 distinct peers).
-- One file dominates uploads: `Frazer Ray - Midnight.mp3`, 532 of the 786
-  completed uploads. Busiest day Nov 25 (218 uploads).
-- `Removed` flag: 1,018 of 2,885 rows are flagged removed, but the rows
-  are still in the DB — history is retained even after the UI prunes it.
-- `Batches` table was empty; transfers are self-contained.
+- `Removed` flag: rows pruned from the UI are flagged removed but remain
+  in the DB, so transfer history is retained.
+- `Batches` table is empty for standalone transfers; transfers are
+  self-contained.
 - No genre/artist/geo anywhere. Don't promise those stats.
 
 ## Other clients (researched 2026-11-27)
