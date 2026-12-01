@@ -249,7 +249,7 @@ function computeStats(transfers, direction) {
     successRate: all.length ? Math.round((ok.length / all.length) * 100) : null,
     bytes,
     peers: new Set(ok.map((t) => t.peer).filter(Boolean)).size,
-    topFiles: direction === "upload" ? topFilesByUniquePeers(ok) : topBy(ok, (t) => t.filename),
+    topFiles: direction === "upload" ? topFilesByUniquePeers(ok, 10) : topBy(ok, (t) => t.filename, 10),
     topPeersCount: topBy(ok, (t) => t.peer),
     topPeersBytes: topBytesByPeer(ok),
     fileTypes: topBy(ok, (t) => t.extension || "(none)", 8),
