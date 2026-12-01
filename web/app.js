@@ -117,6 +117,17 @@ function topBy(list, key, n = 5) {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
+function topFilesByUniquePeers(list, n = 5) {
+  const m = new Map();
+  for (const t of list) {
+    if (!t.filename) continue;
+    let peers = m.get(t.filename);
+    if (!peers) { peers = new Set(); m.set(t.filename, peers); }
+    peers.add(t.peer || "");
+  }
+  return [...m.entries()].map(([k, peers]) => [k, peers.size]).sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
 function topBytesByPeer(list, n = 5) {
   const m = new Map();
   for (const t of list) {
@@ -238,7 +249,7 @@ function computeStats(transfers, direction) {
     successRate: all.length ? Math.round((ok.length / all.length) * 100) : null,
     bytes,
     peers: new Set(ok.map((t) => t.peer).filter(Boolean)).size,
-    topFiles: topBy(ok, (t) => t.filename),
+    topFiles: direction === "upload" ? topFilesByUniquePeers(ok) : topBy(ok, (t) => t.filename),
     topPeersCount: topBy(ok, (t) => t.peer),
     topPeersBytes: topBytesByPeer(ok),
     fileTypes: topBy(ok, (t) => t.extension || "(none)", 8),
@@ -745,7 +756,11 @@ function render() {
     ${renderHighlights(s, ov)}
     ${renderTimeline(s.byDay, label)}
     ${renderRhythm(s.byHour, s.byDow)}
-    ${hbars(dir === "upload" ? "Your #1 crowd-pleasers" : "Most fetched by you", s.topFiles, (v) => fmtN(v) + "×")}
+    ${hbars(
+      dir === "upload" ? "Your #1 crowd-pleasers" : "Most fetched by you",
+      s.topFiles,
+      dir === "upload" ? (v) => fmtN(v) + (v === 1 ? " peer" : " peers") : (v) => fmtN(v) + "×"
+    )}
     <div class="duo duo-wrap">
       ${hbars("Top peers by count", s.topPeersCount.map(([k, v]) => [maskPeer(k, maskOnDisplay), v]), (v) => fmtN(v) + "×")}
       ${hbars("Top peers by data", peersBytes.map(([k, b]) => [maskPeer(k, maskOnDisplay), b]), (v) => fmtBytes(v))}
@@ -795,7 +810,7 @@ function buildStorySlides() {
       theme: "theme-slate",
       eyebrow: primary.label === "uploads" ? "Your #1 crowd-pleaser" : "Your #1 fetched file",
       big: topFile[0],
-      stat: `${fmtN(topFile[1])}×`,
+      stat: primary.label === "uploads" ? `${fmtN(topFile[1])} peer${topFile[1] === 1 ? "" : "s"}` : `${fmtN(topFile[1])}×`,
       sub: primary.label === "uploads"
         ? "Peers couldn't stop grabbing this one from your library."
         : "Your most frequently pulled file on the network.",
@@ -947,7 +962,11 @@ function renderShareCardPNG() {
     ctx.fillText(`${fmtN(col.s.succeeded)} files  ·  ${fmtN(col.s.peers)} peers`, col.x + 24, 326);
 
     ctx.font = "600 16px system-ui, -apple-system, sans-serif";
-    const topFile = col.s.topFiles[0] ? `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])}×)` : "—";
+    const topFile = col.s.topFiles[0]
+      ? (col.title.includes("Uploads")
+        ? `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])} ${col.s.topFiles[0][1] === 1 ? "peer" : "peers"})`
+        : `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])}×)`)
+      : "—";
     const topPeer = col.s.topPeersCount[0] ? `${maskPeer(col.s.topPeersCount[0][0], maskOnDisplay)} (${fmtN(col.s.topPeersCount[0][1])}×)` : "—";
     const busiest = col.s.busiest ? `${col.s.busiest} (${fmtN(col.s.busiestCount)})` : "—";
 
