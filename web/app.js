@@ -1040,7 +1040,7 @@ function renderShareCardPNG() {
 }
 
 function enteredUsername() {
-  const el = typeof document !== "undefined" ? document.getElementById("username") : null;
+  const el = typeof document !== "undefined" ? document.getElementById("display-name") : null;
   return el ? el.value.trim() : "";
 }
 
