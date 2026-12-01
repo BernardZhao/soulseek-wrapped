@@ -128,6 +128,17 @@ function topFilesByUniquePeers(list, n = 5) {
   return [...m.entries()].map(([k, peers]) => [k, peers.size]).sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
+function topLargestUniqueFiles(list, n = 10) {
+  const m = new Map();
+  for (const t of list) {
+    if (!t.filename) continue;
+    const b = Number(t.bytes_transferred) || Number(t.size_bytes) || 0;
+    if (b <= 0) continue;
+    if (!m.has(t.filename) || b > m.get(t.filename)) m.set(t.filename, b);
+  }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
 function topBytesByPeer(list, n = 5) {
   const m = new Map();
   for (const t of list) {
@@ -249,7 +260,7 @@ function computeStats(transfers, direction) {
     successRate: all.length ? Math.round((ok.length / all.length) * 100) : null,
     bytes,
     peers: new Set(ok.map((t) => t.peer).filter(Boolean)).size,
-    topFiles: direction === "upload" ? topFilesByUniquePeers(ok, 10) : topBy(ok, (t) => t.filename, 10),
+    topFiles: direction === "upload" ? topFilesByUniquePeers(ok, 10) : topLargestUniqueFiles(ok, 10),
     topPeersCount: topBy(ok, (t) => t.peer),
     topPeersBytes: topBytesByPeer(ok),
     fileTypes: topBy(ok, (t) => t.extension || "(none)", 8),
@@ -706,7 +717,9 @@ function renderRhythm(byHour, byDow) {
 
 function renderHighlights(s, ov) {
   const items = [];
-  if (s.biggestFile) {
+  if (dir === "download" && s.succeeded > 0 && s.bytes > 0) {
+    items.push({ k: "Avg file size", v: fmtBytes(s.bytes / s.succeeded), d: `${fmtN(s.succeeded)} completed downloads` });
+  } else if (s.biggestFile) {
     items.push({ k: "Biggest file", v: fmtBytes(s.biggestFile[1]), d: s.biggestFile[0] });
   }
   if (s.fastestTransfer) {
@@ -757,9 +770,9 @@ function render() {
     ${renderTimeline(s.byDay, label)}
     ${renderRhythm(s.byHour, s.byDow)}
     ${hbars(
-      dir === "upload" ? "Your #1 crowd-pleasers" : "Most fetched by you",
+      dir === "upload" ? "Your #1 crowd-pleasers" : "Largest files fetched",
       s.topFiles,
-      dir === "upload" ? (v) => fmtN(v) + (v === 1 ? " peer" : " peers") : (v) => fmtN(v) + "×"
+      dir === "upload" ? (v) => fmtN(v) + (v === 1 ? " peer" : " peers") : (v) => fmtBytes(v)
     )}
     <div class="duo duo-wrap">
       ${hbars("Top peers by count", s.topPeersCount.map(([k, v]) => [maskPeer(k, maskOnDisplay), v]), (v) => fmtN(v) + "×")}
@@ -808,12 +821,12 @@ function buildStorySlides() {
     const extPct = topExt && primary.s.succeeded ? Math.round((topExt[1] / primary.s.succeeded) * 100) : null;
     slides.push({
       theme: "theme-slate",
-      eyebrow: primary.label === "uploads" ? "Your #1 crowd-pleaser" : "Your #1 fetched file",
+      eyebrow: primary.label === "uploads" ? "Your #1 crowd-pleaser" : "Your biggest pull",
       big: topFile[0],
-      stat: primary.label === "uploads" ? `${fmtN(topFile[1])} peer${topFile[1] === 1 ? "" : "s"}` : `${fmtN(topFile[1])}×`,
+      stat: primary.label === "uploads" ? `${fmtN(topFile[1])} peer${topFile[1] === 1 ? "" : "s"}` : fmtBytes(topFile[1]),
       sub: primary.label === "uploads"
         ? "Peers couldn't stop grabbing this one from your library."
-        : "Your most frequently pulled file on the network.",
+        : "The largest single file you pulled from the network.",
       chip: topExt && extPct ? `Top format: .${topExt[0].toUpperCase()} (${extPct}%)` : "",
     });
   }
@@ -965,13 +978,13 @@ function renderShareCardPNG() {
     const topFile = col.s.topFiles[0]
       ? (col.title.includes("Uploads")
         ? `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])} ${col.s.topFiles[0][1] === 1 ? "peer" : "peers"})`
-        : `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])}×)`)
+        : `${col.s.topFiles[0][0]} (${fmtBytes(col.s.topFiles[0][1])})`)
       : "—";
     const topPeer = col.s.topPeersCount[0] ? `${maskPeer(col.s.topPeersCount[0][0], maskOnDisplay)} (${fmtN(col.s.topPeersCount[0][1])}×)` : "—";
     const busiest = col.s.busiest ? `${col.s.busiest} (${fmtN(col.s.busiestCount)})` : "—";
 
     ctx.fillStyle = "#627d98";
-    ctx.fillText("Top file", col.x + 24, 366);
+    ctx.fillText(col.title.includes("Uploads") ? "Top file" : "Largest file", col.x + 24, 366);
     ctx.fillStyle = "#243b53";
     ctx.fillText(truncateCanvasText(ctx, topFile, 488), col.x + 24, 390);
 
