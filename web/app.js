@@ -139,6 +139,18 @@ function topLargestUniqueFiles(list, n = 10) {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
+function dedupByPeerFile(list) {
+  const m = new Map();
+  for (const t of list) {
+    if (!t.peer) continue;
+    const key = t.peer + "\0" + (t.filename || "");
+    const b = Number(t.bytes_transferred) || 0;
+    const prev = m.get(key);
+    if (!prev || b > prev.bytes_transferred) m.set(key, { peer: t.peer, filename: t.filename || "", bytes_transferred: b });
+  }
+  return [...m.values()];
+}
+
 function topBytesByPeer(list, n = 5) {
   const m = new Map();
   for (const t of list) {
@@ -254,6 +266,8 @@ function computeStats(transfers, direction) {
   const outcomes = {};
   for (const t of all) outcomes[t.outcome] = (outcomes[t.outcome] || 0) + 1;
 
+  const uniquePeerFiles = dedupByPeerFile(ok);
+
   return {
     attempted: all.length,
     succeeded: ok.length,
@@ -261,8 +275,8 @@ function computeStats(transfers, direction) {
     bytes,
     peers: new Set(ok.map((t) => t.peer).filter(Boolean)).size,
     topFiles: direction === "upload" ? topFilesByUniquePeers(ok, 10) : topLargestUniqueFiles(ok, 10),
-    topPeersCount: topBy(ok, (t) => t.peer),
-    topPeersBytes: topBytesByPeer(ok),
+    topPeersCount: topBy(uniquePeerFiles, (t) => t.peer),
+    topPeersBytes: topBytesByPeer(uniquePeerFiles),
     fileTypes: topBy(ok, (t) => t.extension || "(none)", 8),
     topFolders: topBy(ok, (t) => t.folder),
     byDay,
