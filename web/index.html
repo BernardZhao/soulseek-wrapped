@@ -202,8 +202,9 @@
   .site-footer a{color:#fff;text-decoration:underline;text-underline-offset:3px}
   .chart-tip{
     position:fixed;z-index:90;pointer-events:none;
-    background:var(--ink);color:#fff;border-radius:6px;padding:5px 9px;
-    font-size:var(--t-sm);font-weight:700;white-space:nowrap;box-shadow:var(--shadow);
+    background:var(--ink);color:#fff;border-radius:6px;padding:6px 10px;
+    font-size:var(--t-sm);font-weight:700;max-width:min(420px,90vw);
+    white-space:normal;word-break:break-word;box-shadow:var(--shadow);
     transform:translate(-50%,-100%);margin-top:-10px;
   }
   .chart-tip[hidden]{display:none}

@@ -675,7 +675,7 @@ function hbars(title, entries, fmt, note, isExt = false) {
   const max = Math.max(...entries.map(([, v]) => Number(v) || 0));
   return `<div class="panel"><h3>${esc(title)}</h3>${entries.map(([k, v], i) => `
     <div class="hbar-row">
-      <span class="lbl" title="${esc(k)}"><span class="rank">${i + 1}</span>${isExt ? `<span class="ext-badge">.${esc(k)}</span>` : esc(k)}</span>
+      <span class="lbl" data-tip-overflow="${esc(k)}"><span class="rank">${i + 1}</span>${isExt ? `<span class="ext-badge">.${esc(k)}</span>` : esc(k)}</span>
       <span class="val">${esc(fmt(v))}${note ? ` · ${esc(note(v))}` : ""}</span>
       <span class="hbar"><i style="width:${max ? (v / max) * 100 : 0}%"></i></span>
     </div>`).join("")}</div>`;
@@ -774,19 +774,21 @@ function renderHighlights(s, ov) {
     items.push({ k: "Longest streak", v: `${fmtN(s.longestStreak)} days`, d: `${fmtN(s.activeDays)} active days total` });
   }
   if (ov && ov.mutualPeersCount > 0) {
-    const names = (DATA.shared ? ov.mutualPeers : ov.mutualPeers.map((p) => maskPeer(p, anon))).slice(0, 3);
+    const allNames = DATA.shared ? ov.mutualPeers : ov.mutualPeers.map((p) => maskPeer(p, anon));
+    const names = allNames.slice(0, 3);
     items.push({
       k: "Mutual peers",
       v: `${fmtN(ov.mutualPeersCount)} peer${ov.mutualPeersCount === 1 ? "" : "s"}`,
       d: names.join(", ") + (ov.mutualPeersCount > names.length ? "…" : ""),
+      full: allNames.join(", ") + (ov.mutualPeersCount > allNames.length ? ` (+${ov.mutualPeersCount - allNames.length} more)` : ""),
     });
   }
   if (!items.length) return "";
   return `<div class="highlights">${items.map((it) => `
     <div class="hl">
       <div class="k">${esc(it.k)}</div>
-      <div class="v" title="${esc(it.v)}">${esc(it.v)}</div>
-      <div class="d" title="${esc(it.d)}">${esc(it.d)}</div>
+      <div class="v">${esc(it.v)}</div>
+      <div class="d" ${it.full ? `data-tip="${esc(it.full)}"` : `data-tip-overflow="${esc(it.d)}"`}>${esc(it.d)}</div>
     </div>`).join("")}</div>`;
 }
 
@@ -1347,7 +1349,7 @@ if (typeof document !== "undefined") {
     document.getElementById("status").textContent = "";
     document.getElementById("err").textContent = "";
     document.getElementById("share-status").textContent = "";
-    history.replaceState(null, "", location.pathname);
+    if (location.hash) history.pushState(null, "", location.pathname);
     showView("upload");
   });
 
@@ -1375,16 +1377,22 @@ if (typeof document !== "undefined") {
   document.getElementById("tab-down").addEventListener("click", () => { dir = "download"; tab(); });
   document.getElementById("export-png").addEventListener("click", () => renderShareCardPNG());
 
-  // Instant hover tooltip for bar charts and outcome segments
+  // Instant hover tooltip for charts, outcome segments, and truncated labels
   const chartTip = document.getElementById("chart-tip");
   const recapEl = document.getElementById("recap");
   recapEl.addEventListener("pointermove", (e) => {
-    const target = e.target.closest("[data-tip]");
+    const target = e.target.closest("[data-tip], [data-tip-overflow]");
     if (!target) { chartTip.hidden = true; return; }
-    chartTip.textContent = target.dataset.tip;
+    let text = target.dataset.tip;
+    if (!text && target.dataset.tipOverflow) {
+      if (target.scrollWidth > target.clientWidth + 1) text = target.dataset.tipOverflow;
+    }
+    if (!text) { chartTip.hidden = true; return; }
+    chartTip.textContent = text;
     chartTip.hidden = false;
-    const x = Math.max(70, Math.min(window.innerWidth - 70, e.clientX));
-    const y = Math.max(36, e.clientY);
+    const half = Math.min(210, chartTip.offsetWidth / 2 + 12);
+    const x = Math.max(half, Math.min(window.innerWidth - half, e.clientX));
+    const y = Math.max(44, e.clientY);
     chartTip.style.left = x + "px";
     chartTip.style.top = y + "px";
   });
@@ -1432,7 +1440,13 @@ if (typeof document !== "undefined") {
   });
 
   async function openHash() {
-    if (!location.hash.startsWith("#s=")) return;
+    if (!location.hash.startsWith("#s=")) {
+      if (DATA && DATA.shared) {
+        DATA = null; SHARED_PAYLOAD = null;
+        showView("upload");
+      }
+      return;
+    }
     try {
       showShared(await decodeShare(location.hash.slice(3)));
     } catch (err) {
@@ -1442,6 +1456,7 @@ if (typeof document !== "undefined") {
   }
   openHash();
   window.addEventListener("hashchange", openHash);
+  window.addEventListener("popstate", openHash);
 
   function tab() {
     document.getElementById("tab-up").classList.toggle("on", dir === "upload");
