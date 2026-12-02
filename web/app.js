@@ -235,14 +235,18 @@ function computeStats(transfers, direction) {
   const byDay = {};
   const byHour = new Array(24).fill(0);
   const byDow = new Array(7).fill(0);
+  const byDowHour = new Array(168).fill(0);
   for (const t of ok) {
     const ts = t.requested_at || "";
     const d = ts.slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(d)) byDay[d] = (byDay[d] || 0) + 1;
     const dt = ts ? new Date(ts) : null;
     if (dt && !isNaN(dt)) {
-      byHour[dt.getUTCHours()]++;
-      byDow[(dt.getUTCDay() + 6) % 7]++; // Mon=0 .. Sun=6
+      const h = dt.getUTCHours();
+      const dow = (dt.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
+      byHour[h]++;
+      byDow[dow]++;
+      byDowHour[dow * 24 + h]++;
     }
   }
   const days = Object.keys(byDay).sort();
@@ -282,6 +286,7 @@ function computeStats(transfers, direction) {
     byDay,
     byHour,
     byDow,
+    byDowHour,
     busiest,
     busiestCount: busiest ? byDay[busiest] : 0,
     activeDays: days.length,
@@ -431,6 +436,7 @@ function buildSharePayload(data, anonymize, hideFolders = false, year = "all") {
       byDay: s.byDay,
       byHour: s.byHour,
       byDow: s.byDow,
+      byDowHour: s.byDowHour,
     };
   }
   return payload;
@@ -517,6 +523,7 @@ function sanitizeDirStats(raw) {
     byDay,
     byHour: Array.isArray(s.byHour) && s.byHour.length === 24 ? s.byHour.map((n) => Number(n) || 0) : null,
     byDow: Array.isArray(s.byDow) && s.byDow.length === 7 ? s.byDow.map((n) => Number(n) || 0) : null,
+    byDowHour: Array.isArray(s.byDowHour) && s.byDowHour.length === 168 ? s.byDowHour.map((n) => Number(n) || 0) : null,
   };
 }
 
@@ -696,7 +703,32 @@ function renderTimeline(byDay, label) {
   </div>`;
 }
 
-function renderRhythm(byHour, byDow) {
+function renderRhythm(byDowHour, byHour, byDow, label) {
+  if (byDowHour && byDowHour.length === 168) {
+    const max = Math.max(0, ...byDowHour);
+    if (max === 0) return "";
+    const peakIdx = byDowHour.indexOf(max);
+    const peakDow = Math.floor(peakIdx / 24);
+    const peakHr = peakIdx % 24;
+    const hdr = `<div></div>` + Array.from({ length: 24 }, (_, h) =>
+      `<div class="hm-hdr">${h % 3 === 0 ? esc(fmtHour(h)) : ""}</div>`
+    ).join("");
+    let rows = "";
+    for (let d = 0; d < 7; d++) {
+      rows += `<div class="hm-dow">${esc(DOW_LABELS[d])}</div>`;
+      for (let h = 0; h < 24; h++) {
+        const c = byDowHour[d * 24 + h];
+        const ratio = c / max;
+        const lvl = c === 0 ? "" : (ratio > 0.85 ? " l4" : ratio > 0.5 ? " l3" : ratio > 0.25 ? " l2" : " l1");
+        rows += `<div class="hm-cell${lvl}" data-tip="${esc(DOW_LABELS[d])} ${esc(fmtHour(h))} UTC: ${fmtN(c)} ${esc(label.toLowerCase())}"></div>`;
+      }
+    }
+    return `<div class="panel anim-in">
+      <h3>Activity heatmap (UTC) <small>Peak ${esc(DOW_LABELS[peakDow])} ${esc(fmtHour(peakHr))} · ${fmtN(max)}</small></h3>
+      <div class="hm-grid">${hdr}${rows}</div>
+      <div class="hm-foot">Less <i style="background:rgba(214,234,250,.55)"></i><i style="background:#a8d5f7"></i><i style="background:#51B2FF"></i><i style="background:#0185E4"></i><i style="background:#E6742F"></i> More</div>
+    </div>`;
+  }
   if (!byHour || !byDow) return "";
   const hourMax = Math.max(0, ...byHour);
   const dowMax = Math.max(0, ...byDow);
@@ -782,7 +814,7 @@ function render() {
     </div>
     ${renderHighlights(s, ov)}
     ${renderTimeline(s.byDay, label)}
-    ${renderRhythm(s.byHour, s.byDow)}
+    ${renderRhythm(s.byDowHour, s.byHour, s.byDow, label)}
     ${hbars(
       dir === "upload" ? "Your #1 crowd-pleasers" : "Largest files fetched",
       s.topFiles,
