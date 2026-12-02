@@ -598,7 +598,7 @@ let DATA = null, dir = "upload", anon = false, hideFolders = false, selectedYear
 let sqlPromise = null;
 let STORY_SLIDES = [], STORY_IDX = 0;
 
-const OUTCOME_COLORS = { succeeded: "#0185E4", errored: "#E6742F", timed_out: "rgba(230,116,47,.6)", rejected: "#566d82", aborted: "rgba(86,109,130,.55)", other: "rgba(1,133,228,.35)" };
+const OUTCOME_COLORS = { succeeded: "#22c55e", errored: "#ef4444", timed_out: "#f59e0b", rejected: "#94a3b8", aborted: "#64748b", other: "#8b5cf6" };
 
 function showView(view) {
   document.getElementById("upload-view").hidden = view !== "upload";
