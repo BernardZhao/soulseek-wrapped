@@ -1,15 +1,9 @@
 # web/
 
-The product: a static page. Vanilla JS, no build step. sql.js loads from
-the jsDelivr CDN (it is ~1.5 MB of WASM; vendoring it would break the
-GitHub snapshot push, which only accepts UTF-8 text).
+Static web app: vanilla HTML, CSS, and JS with zero build dependencies. `sql.js` loads from jsDelivr with an SRI integrity hash.
 
-- `index.html` — file picker, tabs, share button, help
-- `app.js` — DB parsing (sql.js), stats, rendering, share-link
-  encode/decode. Pure functions are exported for the Node test.
-- `sample-wrapped-data.json` — synthetic sample data for the "Try with
-  sample data" button. Never put a real export here.
+- `index.html` — layout, styles, upload dropzone, recap view, and Story Mode modal
+- `app.js` — SQLite parsing (`sql.js`), stats aggregation, rendering, share-link encode/decode, and PNG card export
+- `sample-wrapped-data.json` — synthetic sample data for "Try with sample data"
 
 Run locally: `python3 -m http.server --directory web 8000`
-
-Deploy: static site, target `soulseek-wrapped.nymori.com` (Cloudflare).

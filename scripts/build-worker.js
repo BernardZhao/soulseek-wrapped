@@ -1,20 +1,10 @@
-// Regenerates worker.js from web/ — the Worker serves the site files inline.
-// Service-worker syntax (addEventListener) on purpose: the Cloudflare MCP
-// connector mangles multipart uploads, so the Worker is uploaded as a raw
-// application/javascript body, which only accepts legacy syntax.
-// (Pages asset upload isn't reachable through that connector either, so the
-// deploy artifact is a Worker with the files embedded, same shape as
-// nymori.com's Worker. Re-run after changing web/, then re-upload.)
+// Regenerates worker.js from web/ — embeds the static site files inline
+// with content-hashed app.js URLs, security headers, robots.txt, and sitemap.xml.
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const root = path.join(__dirname, "..");
-// Cache lesson (2026-11-27): the Worker used to send max-age=3600, and a
-// browser that had cached the old app.js with the new index.html (or vice
-// versa) got a null-element error on every recap render, because the two
-// files change together. So: responses are no-cache (the Worker re-runs
-// every request anyway), and the script URL carries a content hash, so a
-// stale cached app.js can never pair with a fresh index.html.
+
 const appJs = fs.readFileSync(path.join(root, "web/app.js"), "utf8");
 const appHash = crypto.createHash("sha256").update(appJs).digest("hex").slice(0, 8);
 const indexHtml = fs

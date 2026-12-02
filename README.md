@@ -1,36 +1,29 @@
 # Soulseek Wrapped
 
-A year-in-review style page for your slskd activity — built from your own
-transfer history, in your browser, with nothing uploaded anywhere.
+A year-in-review recap for your [slskd](https://github.com/slskd/slskd) transfer history, built entirely in your browser with nothing uploaded anywhere.
 
-Drop in your slskd `transfers.db` and it builds the page: totals, top files,
-top peers, file types, top folders, busiest days. Then **Copy share link**
-gives you a link to send to others — the stats travel inside the link
-itself, compressed into the URL, so there's still no server involved.
+Live at [soulseek-wrapped.nymori.com](https://soulseek-wrapped.nymori.com).
+
+Drop in your slskd `transfers.db` (or a `wrapped-data.json` export) to generate:
+- Upload & download totals, share ratio, active days, streak, byte-weighted average speed, and success rate
+- 7x24 activity heatmap (UTC) and auto-bucketed timeline chart
+- Top 10 crowd-pleasers (uploads ranked by unique peers) and top 10 largest unique files fetched (downloads)
+- Deduplicated top peers by unique files and data, file formats, top folders, and transfer outcomes
+- Interactive Wrapped Story slides, compressed `#s=...` share links, and a 9:16 phone-ready PNG share card
 
 ## How it works
 
 ```
-transfers.db  →  sql.js in your browser  →  Wrapped page
-                     (SQLite → WASM)         (static, no backend)
+transfers.db  ->  sql.js in your browser  ->  Wrapped recap
+                     (SQLite -> WASM)         (static, no backend)
 
-Wrapped page  →  "Copy share link"  →  link with gzipped stats in the #hash
+Wrapped recap ->  "Copy share link"       ->  URL with gzipped aggregates in #s=...
+              ->  "Download PNG"          ->  2160x3840 phone share card via <canvas>
 ```
 
-- **slskd-only in v1.** Only slskd keeps a complete, timestamped transfer
-  history. Nicotine+ has no timestamps per transfer and SoulseekQt keeps
-  nothing exportable, so a multi-client version would only ever do a subset
-  of the stats. The internal data model is still a plain transfer list, so
-  another importer could be added later without touching the page.
-- **Client-side only.** The database is parsed with
-  [sql.js](https://github.com/sql-js/sql.js) (SQLite compiled to
-  WebAssembly) entirely in your browser. The file never leaves your machine.
-- **Share links carry aggregates, not raw data.** A link holds the computed
-  stats (top lists, totals, daily counts) gzipped into the URL fragment —
-  on real data that came to ~1.9 KB total. No transfer list, no filenames
-  beyond the top lists, no server storing anything. Peer names in a link
-  are shared exactly as displayed; tick "Hide peer usernames" first to
-  mask them.
+- **slskd-only.** Only slskd keeps a complete, timestamped transfer history. Nicotine+ has no timestamps per transfer and SoulseekQt keeps nothing exportable. The internal data model is a plain transfer list, so another importer can be added later without touching the UI.
+- **Client-side only.** The database is parsed with [sql.js](https://github.com/sql-js/sql.js) (SQLite compiled to WebAssembly) entirely in your browser. The file never leaves your machine.
+- **Share links carry aggregates, not raw data.** A link holds only the computed stats (totals, top lists, daily counts, 7x24 heatmap, outcomes) gzipped into the URL fragment. No server stores anything. Toggle **Hide peer handles** or **Hide folder paths** before copying a link to mask/omit them.
 
 ## Run it locally
 
@@ -41,56 +34,30 @@ python3 -m http.server --directory web 8000
 
 ## Getting your transfers.db
 
-On your slskd host it's in the slskd data directory — in Docker,
-`/app/data/transfers.db` (copy it out with `docker cp`). One catch: a
-running slskd keeps recent transfers in a WAL sidecar
-(`transfers.db-wal`), so a copy of the `.db` alone can be slightly stale.
-The page warns you if the file is in WAL mode; for the freshest data,
-copy it while slskd is stopped, or checkpoint it first.
+On your slskd host it lives in the slskd data directory:
+- Docker: `/app/data/transfers.db` (copy it out with `docker cp`)
+- Bare install (Linux/macOS): `~/.local/share/slskd/data/transfers.db`
+
+One catch: a running slskd keeps recent transfers in a WAL sidecar (`transfers.db-wal`), so a copy of the `.db` alone can be slightly stale. The page detects WAL mode from the SQLite header and warns you if it's active. For the freshest data, copy it while slskd is stopped, or checkpoint it first (`PRAGMA wal_checkpoint(TRUNCATE)`).
 
 ## Deploy
 
-Live at [soulseek-wrapped.nymori.com](https://soulseek-wrapped.nymori.com) — a
-Cloudflare Worker (`worker.js`, service-worker syntax) serving the files in
-`web/` inline, with a route on the nymori.com zone. Regenerate and re-upload
-after changing `web/`:
+Deployed on Cloudflare Workers via Git Integration (`wrangler.jsonc`). Every push to `main` runs:
 
 ```bash
-node scripts/build-worker.js   # regenerates worker.js from web/
-# then upload worker.js as a raw application/javascript body to the
-# soulseek-wrapped Worker (PUT /accounts/{id}/workers/scripts/soulseek-wrapped)
+node scripts/build-worker.js   # embeds web/, robots.txt, and sitemap.xml into worker.js
+npx wrangler deploy
 ```
-
-Why a Worker and not Pages: the Cloudflare MCP connector can't complete a
-Pages Direct Upload — the asset-store endpoints require a short-lived JWT
-that the connector's sandbox can't present (403 on check-missing/upload),
-and its multipart uploads get re-serialized, so a Pages deployment ends up
-with a manifest but no file contents (verified: stage "success", every path
-404). The Worker path uploads as one raw JS body and serves byte-identical
-files. A wrangler-based Pages deploy from a machine with a real API token
-would also work; the repo keeps `wrangler.jsonc` for that.
 
 ## Privacy
 
-- Real usernames are other people's handles. The page never uploads
-  anything, and the repo contains only synthetic sample data — never commit
-  a real `transfers.db` or `wrapped-data.json` (`data/` is gitignored).
-- Share links are opt-in per click, and the hide-usernames toggle masks
-  peer names before a link is built.
+- Peer handles are other people's Soulseek usernames. The page never uploads anything, and this repo contains only synthetic sample data (`data/` is gitignored).
+- Share links are opt-in per click, with **Hide peer handles** and **Hide folder paths** toggles available before sharing.
 
 ## Repo layout
 
-- `web/` — the product: `index.html` + `app.js` (sql.js from CDN) +
-  synthetic `sample-wrapped-data.json`
-- `schema/` — the `wrapped-data.json` contract (accepted as an alternate
-  input to the page, and the exporter's output)
-- `exporters/slskd/` — dev tool: Python exporter from `transfers.db` to
-  `wrapped-data.json`, used for validation/automation, not the product path
+- `web/` — static app (`index.html`, `app.js`, and synthetic `sample-wrapped-data.json`)
+- `schema/` — JSON Schema for the `wrapped-data.json` contract
+- `exporters/slskd/` — optional Python exporter from `transfers.db` to `wrapped-data.json`
+- `scripts/` — Worker bundler (`build-worker.js`)
 - `docs/` — architecture notes and per-client research
-
-## Decisions
-
-- **Not reusing arairon/slskd-stats.** Its output is aggregate-only with
-  no timestamps, so it can't power the time-based stats, and it has no
-  visible license. Its WAL-sidecar awareness informed the stale-data
-  warning instead. It remains a useful validation oracle for totals.
