@@ -1,4 +1,4 @@
-// Soulseek Wrapped — client-side app.
+// Soulseek Wrapped, client-side app.
 // Input is either a slskd transfers.db (parsed in-browser with sql.js, never
 // uploaded) or a wrapped-data.json export in the repo's common schema.
 // Pure functions (no DOM) are exported for Node testing; DOM init runs only
@@ -364,7 +364,7 @@ function fmtBytes(b) {
 
 function fmtSpeed(bps) {
   const n = Number(bps) || 0;
-  if (n <= 0) return "—";
+  if (n <= 0) return "-";
   if (n < 1e3) return `${Math.round(n)} B/s`;
   if (n < 1e6) return `${(n / 1e3).toFixed(0)} KB/s`;
   return `${(n / 1e6).toFixed(2)} MB/s`;
@@ -598,7 +598,7 @@ let DATA = null, dir = "upload", anon = false, hideFolders = false, selectedYear
 let sqlPromise = null;
 let STORY_SLIDES = [], STORY_IDX = 0;
 
-const OUTCOME_COLORS = { succeeded: "#22c55e", errored: "#ef4444", timed_out: "#f59e0b", rejected: "#94a3b8", aborted: "#64748b", other: "#8b5cf6" };
+const OUTCOME_COLORS = { succeeded: "#0185E4", errored: "#E6742F", timed_out: "rgba(230,116,47,.6)", rejected: "#566d82", aborted: "rgba(86,109,130,.55)", other: "rgba(1,133,228,.35)" };
 
 function showView(view) {
   document.getElementById("upload-view").hidden = view !== "upload";
@@ -653,13 +653,12 @@ function renderHero() {
     (m.range ? `${m.range[0]} → ${m.range[1]} · ` : "") + `${fmtN(m.total)} transfers`;
 
   const pills = [];
-  if (ov.shareRatio !== null) pills.push({ text: `Share ratio ${ov.shareRatio.toFixed(2)}×`, accent: true });
-  else if (ov.uploadOnly) pills.push({ text: "Pure seeder (uploads only)", accent: true });
-  if (ov.activeDays > 0) pills.push({ text: `${fmtN(ov.activeDays)} active day${ov.activeDays === 1 ? "" : "s"}` });
-  if (ov.longestStreak > 1) pills.push({ text: `${fmtN(ov.longestStreak)}-day streak` });
-  if (ov.mutualPeersCount > 0) pills.push({ text: `${fmtN(ov.mutualPeersCount)} mutual peer${ov.mutualPeersCount === 1 ? "" : "s"}` });
-  document.getElementById("hero-pills").innerHTML = pills
-    .map((p) => `<span class="pill${p.accent ? " accent" : ""}">${esc(p.text)}</span>`).join("");
+  if (ov.shareRatio !== null) pills.push(`Share ratio ${ov.shareRatio.toFixed(2)}×`);
+  else if (ov.uploadOnly) pills.push("Uploads only");
+  if (ov.activeDays > 0) pills.push(`${fmtN(ov.activeDays)} active day${ov.activeDays === 1 ? "" : "s"}`);
+  if (ov.longestStreak > 1) pills.push(`${fmtN(ov.longestStreak)}-day streak`);
+  if (ov.mutualPeersCount > 0) pills.push(`${fmtN(ov.mutualPeersCount)} mutual peer${ov.mutualPeersCount === 1 ? "" : "s"}`);
+  document.getElementById("hero-pills").textContent = pills.join(" · ");
 
   const warnEl = document.getElementById("recap-warn");
   if (WARN_NOTE) {
@@ -674,7 +673,7 @@ function renderHero() {
 function hbars(title, entries, fmt, note, isExt = false) {
   if (!entries || !entries.length) return "";
   const max = Math.max(...entries.map(([, v]) => Number(v) || 0));
-  return `<div class="panel anim-in"><h3>${esc(title)}</h3>${entries.map(([k, v], i) => `
+  return `<div class="panel"><h3>${esc(title)}</h3>${entries.map(([k, v], i) => `
     <div class="hbar-row">
       <span class="lbl" title="${esc(k)}"><span class="rank">${i + 1}</span>${isExt ? `<span class="ext-badge">.${esc(k)}</span>` : esc(k)}</span>
       <span class="val">${esc(fmt(v))}${note ? ` · ${esc(note(v))}` : ""}</span>
@@ -690,7 +689,7 @@ function renderTimeline(byDay, label) {
   const dense = buckets.length > 24;
   const step = buckets.length > 30 ? Math.ceil(buckets.length / 10) : (buckets.length > 14 ? 2 : 1);
   const unitTitle = unit === "day" ? "Daily" : unit === "week" ? "Weekly" : "Monthly";
-  return `<div class="panel anim-in"><h3>${esc(unitTitle)} ${esc(label.toLowerCase())} <small>${buckets.length} ${esc(unit)}${buckets.length === 1 ? "" : "s"}</small></h3>
+  return `<div class="panel"><h3>${esc(unitTitle)} ${esc(label.toLowerCase())} <small>${buckets.length} ${esc(unit)}${buckets.length === 1 ? "" : "s"}</small></h3>
     <div class="bar-chart${dense ? " dense" : ""}">${buckets.map((b, idx) => {
       const showLbl = idx === 0 || idx === buckets.length - 1 || idx % step === 0;
       const cls = b.count === 0 ? " zero" : (b.key === hotKey && max > 0 ? " hot" : "");
@@ -723,10 +722,10 @@ function renderRhythm(byDowHour, byHour, byDow, label) {
         rows += `<div class="hm-cell${lvl}" data-tip="${esc(DOW_LABELS[d])} ${esc(fmtHour(h))} UTC: ${fmtN(c)} ${esc(label.toLowerCase())}"></div>`;
       }
     }
-    return `<div class="panel anim-in">
+    return `<div class="panel">
       <h3>Activity heatmap (UTC) <small>Peak ${esc(DOW_LABELS[peakDow])} ${esc(fmtHour(peakHr))} · ${fmtN(max)}</small></h3>
       <div class="hm-grid">${hdr}${rows}</div>
-      <div class="hm-foot">Less <i style="background:rgba(214,234,250,.55)"></i><i style="background:#a8d5f7"></i><i style="background:#51B2FF"></i><i style="background:#0185E4"></i><i style="background:#E6742F"></i> More</div>
+      <div class="hm-foot">Less <i style="background:rgba(1,133,228,.12)"></i><i style="background:rgba(1,133,228,.32)"></i><i style="background:rgba(1,133,228,.60)"></i><i style="background:#0185E4"></i><i style="background:#E6742F"></i> More</div>
     </div>`;
   }
   if (!byHour || !byDow) return "";
@@ -736,7 +735,7 @@ function renderRhythm(byDowHour, byHour, byDow, label) {
   const peakHour = byHour.indexOf(hourMax);
   const peakDow = byDow.indexOf(dowMax);
   return `<div class="duo duo-wrap">
-    <div class="panel anim-in">
+    <div class="panel">
       <h3>By hour (UTC) <small>Peak ${esc(fmtHour(peakHour))}</small></h3>
       <div class="bar-chart dense mini">${byHour.map((c, h) => {
         const cls = c === 0 ? " zero" : (h === peakHour ? " hot" : "");
@@ -747,7 +746,7 @@ function renderRhythm(byDowHour, byHour, byDow, label) {
         </div>`;
       }).join("")}</div>
     </div>
-    <div class="panel anim-in">
+    <div class="panel">
       <h3>By day of week <small>Peak ${esc(DOW_LABELS[peakDow])}</small></h3>
       <div class="bar-chart mini">${byDow.map((c, i) => {
         const cls = c === 0 ? " zero" : (i === peakDow ? " hot" : "");
@@ -783,7 +782,7 @@ function renderHighlights(s, ov) {
     });
   }
   if (!items.length) return "";
-  return `<div class="highlights anim-in">${items.map((it) => `
+  return `<div class="highlights">${items.map((it) => `
     <div class="hl">
       <div class="k">${esc(it.k)}</div>
       <div class="v" title="${esc(it.v)}">${esc(it.v)}</div>
@@ -804,13 +803,13 @@ function render() {
   const showFolders = !hideFolders && s.topFolders && s.topFolders.length > 0;
 
   document.getElementById("recap").innerHTML = `
-    <div class="cards anim-in">
+    <div class="cards">
       <div class="card"><div class="n">${fmtN(s.succeeded)}</div><div class="l">completed ${esc(dir)}s</div></div>
       <div class="card"><div class="n">${esc(fmtBytes(s.bytes))}</div><div class="l">data moved</div></div>
       <div class="card"><div class="n">${fmtN(s.peers)}</div><div class="l">unique peers</div></div>
-      <div class="card hot"><div class="n">${s.busiest ? esc(shortDate(s.busiest)) : "—"}</div><div class="l">busiest day (${fmtN(s.busiestCount)})</div></div>
+      <div class="card hot"><div class="n">${s.busiest ? esc(shortDate(s.busiest)) : "-"}</div><div class="l">busiest day (${fmtN(s.busiestCount)})</div></div>
       <div class="card"><div class="n">${esc(fmtSpeed(s.avgSpeedBps))}</div><div class="l">avg speed</div></div>
-      <div class="card mint"><div class="n">${s.successRate !== null ? s.successRate + "%" : "—"}</div><div class="l">success rate</div></div>
+      <div class="card"><div class="n">${s.successRate !== null ? s.successRate + "%" : "-"}</div><div class="l">success rate</div></div>
     </div>
     ${renderHighlights(s, ov)}
     ${renderTimeline(s.byDay, label)}
@@ -826,7 +825,7 @@ function render() {
     </div>
     ${hbars("File formats", s.fileTypes, (v) => fmtN(v), (v) => Math.round((v / totalOk) * 100) + "%", true)}
     ${showFolders ? hbars("Top folders", s.topFolders, (v) => fmtN(v)) : ""}
-    <div class="panel anim-in"><h3>Transfer outcomes <small>${fmtN(s.attempted)} attempted</small></h3>
+    <div class="panel"><h3>Transfer outcomes <small>${fmtN(s.attempted)} attempted</small></h3>
       <div class="seg">${outcomeEntries.map(([k, v]) => `<i data-tip="${esc(k)}: ${fmtN(v)}" style="width:${(v / outcomeTotal) * 100}%;background:${OUTCOME_COLORS[k] || "#8b5cf6"}"></i>`).join("")}</div>
       <div class="legend">${outcomeEntries.map(([k, v]) => `<span><b style="background:${OUTCOME_COLORS[k] || "#8b5cf6"}"></b>${esc(k)} ${fmtN(v)}</span>`).join("")}</div>
     </div>`;
@@ -857,7 +856,7 @@ function buildStorySlides() {
       theme: "theme-orange",
       eyebrow: "Give & Take",
       big: ov.uploadOnly ? "Uploads only" : "Share ratio",
-      stat: ov.shareRatio !== null ? `${ov.shareRatio.toFixed(2)}×` : (ov.uploadOnly ? "∞" : "—"),
+      stat: ov.shareRatio !== null ? `${ov.shareRatio.toFixed(2)}×` : (ov.uploadOnly ? "∞" : "-"),
       sub: `${fmtBytes(ov.uploadBytes)} uploaded · ${fmtBytes(ov.downloadBytes)} downloaded`,
       chip: ov.activeDays ? `${fmtN(ov.activeDays)} active days` : "",
     },
@@ -920,7 +919,7 @@ function renderStorySlide() {
     ${s.chip ? `<div class="story-chip">${esc(s.chip)}</div>` : ""}`;
   document.getElementById("story-count").textContent = `${STORY_IDX + 1} / ${STORY_SLIDES.length}`;
   document.getElementById("story-prev").disabled = STORY_IDX === 0;
-  document.getElementById("story-next").textContent = STORY_IDX === STORY_SLIDES.length - 1 ? "Done ✓" : "Next →";
+  document.getElementById("story-next").textContent = STORY_IDX === STORY_SLIDES.length - 1 ? "Done" : "Next";
 }
 
 function openStory() {
@@ -978,15 +977,15 @@ function renderShareCardPNG() {
   const maskOnDisplay = !DATA.shared && anon;
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "800 50px system-ui, -apple-system, sans-serif";
+  ctx.font = "700 50px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
   ctx.fillText(m.year ? `${m.year} Soulseek Wrapped` : "Soulseek Wrapped", 48, 82);
 
   ctx.fillStyle = "#e8f5ff";
-  ctx.font = "700 24px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = "700 24px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
   ctx.fillText(truncateCanvasText(ctx, fmtHandle(m.username), 700), 48, 122);
 
   ctx.fillStyle = "#d6eeff";
-  ctx.font = "600 17px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = "400 17px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
   const rangeStr = m.range ? `${m.range[0]} → ${m.range[1]}  ·  ` : "";
   const ratioStr = ov.shareRatio !== null ? `  ·  Share ratio ${ov.shareRatio.toFixed(2)}×` : "";
   ctx.fillText(`${rangeStr}${fmtN(m.total)} transfers${ratioStr}`, 48, 156);
@@ -1009,25 +1008,25 @@ function renderShareCardPNG() {
     ctx.stroke();
 
     ctx.fillStyle = "#0185E4";
-    ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = "700 16px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
     ctx.fillText(col.title, col.x + 24, 244);
 
     ctx.fillStyle = "#243b53";
-    ctx.font = "800 38px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = "700 38px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
     ctx.fillText(fmtBytes(col.s.bytes), col.x + 24, 292);
 
     ctx.fillStyle = "#486581";
-    ctx.font = "600 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = "400 18px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
     ctx.fillText(`${fmtN(col.s.succeeded)} files  ·  ${fmtN(col.s.peers)} peers`, col.x + 24, 326);
 
-    ctx.font = "600 16px system-ui, -apple-system, sans-serif";
+    ctx.font = "400 16px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
     const topFile = col.s.topFiles[0]
       ? (col.title.includes("Uploads")
         ? `${col.s.topFiles[0][0]} (${fmtN(col.s.topFiles[0][1])} ${col.s.topFiles[0][1] === 1 ? "peer" : "peers"})`
         : `${col.s.topFiles[0][0]} (${fmtBytes(col.s.topFiles[0][1])})`)
-      : "—";
-    const topPeer = col.s.topPeersCount[0] ? `${maskPeer(col.s.topPeersCount[0][0], maskOnDisplay)} (${fmtN(col.s.topPeersCount[0][1])}×)` : "—";
-    const busiest = col.s.busiest ? `${col.s.busiest} (${fmtN(col.s.busiestCount)})` : "—";
+      : "-";
+    const topPeer = col.s.topPeersCount[0] ? `${maskPeer(col.s.topPeersCount[0][0], maskOnDisplay)} (${fmtN(col.s.topPeersCount[0][1])}×)` : "-";
+    const busiest = col.s.busiest ? `${col.s.busiest} (${fmtN(col.s.busiestCount)})` : "-";
 
     ctx.fillStyle = "#627d98";
     ctx.fillText(col.title.includes("Uploads") ? "Top file" : "Largest file", col.x + 24, 366);
@@ -1045,8 +1044,8 @@ function renderShareCardPNG() {
     ctx.fillText(truncateCanvasText(ctx, busiest, 226), col.x + 286, 450);
 
     ctx.fillStyle = "#627d98";
-    ctx.font = "600 14px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText(`Avg ${fmtSpeed(col.s.avgSpeedBps)}  ·  Success ${col.s.successRate !== null ? col.s.successRate + "%" : "—"}`, col.x + 24, 486);
+    ctx.font = "400 14px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
+    ctx.fillText(`Avg ${fmtSpeed(col.s.avgSpeedBps)}  ·  Success ${col.s.successRate !== null ? col.s.successRate + "%" : "-"}`, col.x + 24, 486);
   }
 
   // Mini timeline bar chart for currently selected direction
@@ -1063,7 +1062,7 @@ function renderShareCardPNG() {
   ctx.stroke();
 
   ctx.fillStyle = "#243b53";
-  ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = "700 16px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
   ctx.fillText(`${dir === "upload" ? "Upload" : "Download"} activity`, 72, 558);
 
   if (buckets.length) {
@@ -1083,7 +1082,7 @@ function renderShareCardPNG() {
   ctx.fillStyle = "#2d435a";
   ctx.fillRect(0, 676, W, 44);
   ctx.fillStyle = "#dce7f3";
-  ctx.font = "600 14px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.font = "400 14px -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
   ctx.fillText("soulseek-wrapped.nymori.com  ·  parsed locally in your browser", 48, 703);
 
   const safeUser = (m.username || "wrapped").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32) || "wrapped";
@@ -1145,7 +1144,7 @@ function showData(data, sourceLabel, note) {
   const range = dateRangeOf(data.transfers);
   const rangeTxt = range ? `${range[0]} → ${range[1]}` : "no dated transfers";
   document.getElementById("status").innerHTML =
-    `<span class="ok">Loaded ${fmtN(data.transfers.length)} transfers</span> — ${esc(sourceLabel)} · ${esc(rangeTxt)}.`;
+    `<span class="ok">Loaded ${fmtN(data.transfers.length)} transfers</span>, ${esc(sourceLabel)} · ${esc(rangeTxt)}.`;
   document.getElementById("err").textContent = "";
   document.getElementById("share-status").textContent = "";
   populateYearFilter();
@@ -1170,12 +1169,12 @@ async function loadDbFile(file) {
   try {
     db = new SQL.Database(buf);
   } catch (e) {
-    throw new Error("couldn't open this as a SQLite database — is it really transfers.db?");
+    throw new Error("couldn't open this as a SQLite database, is it really transfers.db?");
   }
   const tables = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='Transfers'");
   if (!tables.length || !tables[0].values.length) {
     db.close();
-    throw new Error("no Transfers table in this database — is it from slskd?");
+    throw new Error("no Transfers table in this database, is it from slskd?");
   }
   const cols = db.exec("PRAGMA table_info(Transfers)")[0].values.map((r) => r[1]);
   const sql = buildTransfersQuery(cols);
@@ -1191,7 +1190,7 @@ async function loadDbFile(file) {
 
 async function loadJsonFile(file) {
   const data = JSON.parse(await file.text());
-  if (!Array.isArray(data.transfers)) throw new Error("that JSON has no transfers array — expected a wrapped-data.json export.");
+  if (!Array.isArray(data.transfers)) throw new Error("that JSON has no transfers array, expected a wrapped-data.json export.");
   showData(data, `wrapped-data.json (${file.name})`, "");
 }
 
@@ -1335,9 +1334,9 @@ if (typeof document !== "undefined") {
       const url = location.origin + location.pathname + "#s=" + encoded;
       history.replaceState(null, "", "#s=" + encoded);
       await navigator.clipboard.writeText(url);
-      status.textContent = `Share link copied (${(url.length / 1024).toFixed(1)} KB — stats only, no raw data, nothing uploaded).`;
+      status.textContent = `Share link copied (${(url.length / 1024).toFixed(1)} KB, stats only, no raw data, nothing uploaded).`;
     } catch (err) {
-      status.textContent = "Couldn't copy the link: " + (err.message || err) + " — you can copy the URL from the address bar after sharing.";
+      status.textContent = "Couldn't copy the link: " + (err.message || err) + ", you can copy the URL from the address bar after sharing.";
     }
   });
 
