@@ -1172,12 +1172,6 @@ function renderShareCardPNG() {
   ctx.font = `700 28px ${FONT}`;
   ctx.fillText("soulseek-wrapped.nymori.com", PAD, 1838);
 
-  const note = "parsed locally in your browser";
-  ctx.font = `400 24px ${FONT}`;
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  const nw = ctx.measureText(note).width;
-  ctx.fillText(note, PAD + CW - nw, 1838);
-
   const safeUser = (m.username || "wrapped").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 32) || "wrapped";
   canvas.toBlob((blob) => {
     if (!blob) return;
