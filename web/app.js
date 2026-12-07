@@ -687,11 +687,14 @@ function renderTimeline(byDay, label) {
   const max = Math.max(0, ...buckets.map((b) => b.count));
   const hotKey = buckets.reduce((a, b) => (b.count > a.count ? b : a), buckets[0]).key;
   const dense = buckets.length > 24;
-  const step = buckets.length > 30 ? Math.ceil(buckets.length / 10) : (buckets.length > 14 ? 2 : 1);
+  const maxTicks = unit === "month" ? 12 : 7;
+  const step = buckets.length > maxTicks ? Math.ceil((buckets.length - 1) / (maxTicks - 1)) : 1;
+  const minEndGap = step > 1 ? Math.ceil(step * 0.6) : 1;
   const unitTitle = unit === "day" ? "Daily" : unit === "week" ? "Weekly" : "Monthly";
   return `<div class="panel"><h3>${esc(unitTitle)} ${esc(label.toLowerCase())} <small>${buckets.length} ${esc(unit)}${buckets.length === 1 ? "" : "s"}</small></h3>
     <div class="bar-chart${dense ? " dense" : ""}">${buckets.map((b, idx) => {
-      const showLbl = idx === 0 || idx === buckets.length - 1 || idx % step === 0;
+      const isLast = idx === buckets.length - 1;
+      const showLbl = idx === 0 || isLast || (idx % step === 0 && (buckets.length - 1 - idx) >= minEndGap);
       const cls = b.count === 0 ? " zero" : (b.key === hotKey && max > 0 ? " hot" : "");
       const pct = max && b.count > 0 ? Math.max(5, (b.count / max) * 100) : 2;
       return `<div class="col${cls}" data-tip="${esc(b.key)}: ${fmtN(b.count)} ${esc(label.toLowerCase())}">
