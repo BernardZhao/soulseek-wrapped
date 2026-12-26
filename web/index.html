@@ -4,94 +4,293 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Soulseek Wrapped</title>
+<meta name="description" content="A year-in-review recap for your slskd transfer history. Parsed in your browser with nothing uploaded anywhere.">
+<link rel="canonical" href="https://soulseek-wrapped.nymori.com/">
+<meta property="og:title" content="Soulseek Wrapped">
+<meta property="og:description" content="A year-in-review recap for your slskd transfer history. Parsed in your browser, shareable via compressed link or PNG card.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://soulseek-wrapped.nymori.com/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%227%22%20fill=%22%230185E4%22/%3E%3Cpath%20d=%22M13%205h.01%20M13%206h.01%20M14%206h.01%20M15%206h.01%20M11%207h.01%20M12%207h.01%20M13%207h.01%20M14%207h.01%20M15%207h.01%20M16%207h.01%20M12%208h.01%20M13%208h.01%20M14%208h.01%20M15%208h.01%20M16%208h.01%20M17%208h.01%20M13%209h.01%20M14%209h.01%20M15%209h.01%20M17%209h.01%20M13%2010h.01%20M14%2010h.01%20M15%2010h.01%20M16%2010h.01%20M17%2010h.01%20M18%2010h.01%20M3%2011h.01%20M13%2011h.01%20M14%2011h.01%20M15%2011h.01%20M16%2011h.01%20M17%2011h.01%20M18%2011h.01%20M27%2011h.01%20M28%2011h.01%20M3%2012h.01%20M4%2012h.01%20M14%2012h.01%20M15%2012h.01%20M16%2012h.01%20M18%2012h.01%20M19%2012h.01%20M25%2012h.01%20M26%2012h.01%20M27%2012h.01%20M28%2012h.01%20M3%2013h.01%20M4%2013h.01%20M5%2013h.01%20M6%2013h.01%20M14%2013h.01%20M15%2013h.01%20M16%2013h.01%20M23%2013h.01%20M24%2013h.01%20M25%2013h.01%20M26%2013h.01%20M27%2013h.01%20M4%2014h.01%20M5%2014h.01%20M6%2014h.01%20M7%2014h.01%20M8%2014h.01%20M9%2014h.01%20M10%2014h.01%20M14%2014h.01%20M15%2014h.01%20M16%2014h.01%20M17%2014h.01%20M18%2014h.01%20M20%2014h.01%20M21%2014h.01%20M22%2014h.01%20M23%2014h.01%20M24%2014h.01%20M25%2014h.01%20M26%2014h.01%20M4%2015h.01%20M5%2015h.01%20M6%2015h.01%20M7%2015h.01%20M8%2015h.01%20M9%2015h.01%20M10%2015h.01%20M11%2015h.01%20M12%2015h.01%20M13%2015h.01%20M14%2015h.01%20M15%2015h.01%20M16%2015h.01%20M17%2015h.01%20M18%2015h.01%20M19%2015h.01%20M20%2015h.01%20M21%2015h.01%20M22%2015h.01%20M23%2015h.01%20M24%2015h.01%20M25%2015h.01%20M5%2016h.01%20M6%2016h.01%20M7%2016h.01%20M8%2016h.01%20M9%2016h.01%20M10%2016h.01%20M11%2016h.01%20M12%2016h.01%20M13%2016h.01%20M14%2016h.01%20M15%2016h.01%20M16%2016h.01%20M17%2016h.01%20M18%2016h.01%20M19%2016h.01%20M20%2016h.01%20M21%2016h.01%20M22%2016h.01%20M23%2016h.01%20M24%2016h.01%20M6%2017h.01%20M7%2017h.01%20M8%2017h.01%20M9%2017h.01%20M10%2017h.01%20M11%2017h.01%20M12%2017h.01%20M13%2017h.01%20M14%2017h.01%20M15%2017h.01%20M16%2017h.01%20M17%2017h.01%20M18%2017h.01%20M19%2017h.01%20M20%2017h.01%20M21%2017h.01%20M22%2017h.01%20M23%2017h.01%20M7%2018h.01%20M8%2018h.01%20M9%2018h.01%20M10%2018h.01%20M11%2018h.01%20M12%2018h.01%20M13%2018h.01%20M14%2018h.01%20M15%2018h.01%20M16%2018h.01%20M17%2018h.01%20M18%2018h.01%20M19%2018h.01%20M20%2018h.01%20M21%2018h.01%20M9%2019h.01%20M10%2019h.01%20M11%2019h.01%20M12%2019h.01%20M13%2019h.01%20M14%2019h.01%20M15%2019h.01%20M16%2019h.01%20M17%2019h.01%20M18%2019h.01%20M19%2019h.01%20M20%2019h.01%20M12%2020h.01%20M13%2020h.01%20M14%2020h.01%20M15%2020h.01%20M16%2020h.01%20M17%2020h.01%20M18%2020h.01%20M13%2021h.01%20M14%2021h.01%20M15%2021h.01%20M16%2021h.01%20M17%2021h.01%20M13%2022h.01%20M14%2022h.01%20M15%2022h.01%20M16%2022h.01%20M12%2023h.01%20M13%2023h.01%20M14%2023h.01%20M15%2023h.01%20M11%2024h.01%20M12%2024h.01%20M13%2024h.01%20M14%2024h.01%20M9%2025h.01%20M10%2025h.01%20M11%2025h.01%20M12%2025h.01%20M8%2026h.01%20M9%2026h.01%20M10%2026h.01%20M11%2026h.01%20M12%2026h.01%20M11%2027h.01%22%20stroke=%22%23fff%22%20stroke-width=%220.92%22%20stroke-linecap=%22round%22/%3E%3C/svg%3E">
 <style>
-  /* Light theme in the spirit of slsknet.org: white page, dark-grey serif
-     headlines, #0185E4 link blue, the header gradient #51B2FF → #C3E7FF,
-     pale blue #D7EBFF accents, dark slate #323E4D footer. Modern twist:
-     soft cards, small radii, subtle shadows, system sans for the data. */
-  body{font-family:system-ui,-apple-system,sans-serif;max-width:820px;margin:0 auto;padding:24px 16px;background:#fff;color:#424242}
-  h1,h2,h3{font-family:Georgia,'Times New Roman',serif}
-  h1{font-size:2.2rem;margin:0 0 4px;color:#0185E4} .sub{color:#777;margin:0 0 16px}
-  h2{margin:32px 0 12px;font-size:1.25rem;color:#0185E4}
-  code{background:#D7EBFF;padding:1px 4px;border-radius:4px}
-  .picker{background:#fff;border:1px solid #AAC6D5;border-radius:10px;padding:16px;margin:16px 0}
-  .picker input{margin:8px 0}
-  .picker input[type=text]{border:1px solid #AAC6D5;border-radius:6px;padding:8px 10px;width:100%;max-width:320px;box-sizing:border-box;font-size:1rem;color:#424242}
-  button.action{background:#0185E4;color:#fff;border:0;border-radius:6px;padding:8px 16px;cursor:pointer;font-size:1rem}
-  button.action.ghost{background:#fff;border:1px solid #AAC6D5;color:#0185E4}
-  #err{color:#d64545} .warn{color:#b7791f} .ok{color:#2f9e44}
-  details{color:#777;margin-top:24px} details summary{cursor:pointer;color:#0185E4}
-  label{display:block;margin-top:8px;color:#555}
-  .tabs button{background:#fff;color:#0185E4;border:1px solid #AAC6D5;border-radius:6px;padding:6px 14px;margin-right:8px;cursor:pointer;font-size:1rem}
-  .tabs button.on{background:#0185E4;border-color:#0185E4;color:#fff}
-  /* recap */
-  .hero{background:linear-gradient(90deg,#51B2FF,#85CBFE 55%,#C3E7FF);border-radius:12px;padding:28px 24px;margin:8px 0 20px}
-  .hero h1{font-size:2.6rem;line-height:1.05;margin:0;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
-  .hero p{margin:8px 0 0;color:#0f3557}
-  .hero .meta{color:#14486e;font-size:.9rem}
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
-  .card{background:#fff;border:1px solid #e3eef7;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-  .card .n{font-size:1.45rem;font-weight:700;white-space:nowrap;color:#0185E4} .card .l{color:#939393;font-size:.85rem}
-  .panel{background:#fff;border:1px solid #e3eef7;border-radius:10px;padding:16px;margin:16px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-  .panel h3{margin:0 0 12px;font-size:1.05rem;color:#424242}
-  /* Bars and axis labels are separate rows with identical flex layout, so
-     the baseline stays even and labels never overlap bars at any day count. */
-  .bar-chart{display:flex;align-items:flex-end;height:104px;margin-top:8px}
-  .bar-chart .col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end}
-  .bar-chart .col i{display:block;width:100%;max-width:34px;margin:0 auto;background:#0185E4;border-radius:4px 4px 0 0;min-height:2px}
-  .bar-chart .col.hot i{background:#E6742F}
-  .bar-axis{display:flex;margin-top:4px}
-  .bar-axis .tick{flex:1;min-width:0;display:flex;justify-content:center}
-  .bar-axis .tick span{display:none;font-size:.68rem;color:#939393;white-space:nowrap}
-  .bar-axis .tick.labeled span{display:block}
-  .bar-axis .tick.labeled:first-child{justify-content:flex-start}
-  .bar-axis .tick.labeled:last-child{justify-content:flex-end}
-  .hbar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin:8px 0}
-  .hbar-row .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hbar-row .val{color:#777;font-size:.85rem;text-align:right;white-space:nowrap}
-  .hbar{grid-column:1 / -1;height:8px;background:#e8f1f8;border-radius:4px;overflow:hidden}
-  .hbar i{display:block;height:100%;background:#0185E4;border-radius:4px}
-  .hbar-row:first-of-type .hbar i{background:#51B2FF}
-  .seg{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0}
-  .seg i{display:block;height:100%}
-  .legend{font-size:.85rem;color:#777;display:flex;flex-wrap:wrap;gap:4px 14px}
-  .legend b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
-  .rank{display:inline-block;width:22px;color:#939393}
-  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+  /* 2 colors (#0185E4 blue, #E6742F orange), 3 neutral shades (#13283d, #566d82, #ffffff),
+     2 weights (400, 700), 4 type scales, zero pills, zero dividers, zero animations. */
+  :root{
+    --blue:#0185E4;
+    --orange:#E6742F;
+    --ink:#13283d;
+    --muted:#566d82;
+    --surface:rgba(255,255,255,.64);
+    --surface-hover:rgba(255,255,255,.80);
+    --shadow:0 8px 24px rgba(19,40,61,.08);
+    --t-xl:2rem;
+    --t-lg:1.35rem;
+    --t-md:.95rem;
+    --t-sm:.8rem;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+    font-size:var(--t-md);font-weight:400;font-variant-numeric:tabular-nums;
+    margin:0;padding:24px 16px 40px;color:var(--ink);line-height:1.45;
+    background-color:#f2f8fe;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background-color:#f2f8fe;
+    background-image:url("data:image/png;base64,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");
+    background-size:440px 360px;
+    transform:translateZ(0);
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  h1,h2,h3{font-weight:700;margin:0;letter-spacing:-.015em}
+  code{font-family:inherit;font-weight:700}
+  a{color:var(--blue);font-weight:700}
+
+  /* ============ UPLOAD VIEW ============ */
+  .upload-hero,.hero{
+    border-radius:14px;padding:26px;margin-bottom:16px;
+    background:rgba(1,133,228,.78);color:#fff;box-shadow:var(--shadow);
+  }
+  .upload-hero h1,.hero h1{font-size:var(--t-xl);line-height:1.1;color:#fff}
+  .upload-hero .lead{margin:8px 0 0;color:#fff;font-size:var(--t-md)}
+  .upload-hero .lead a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+
+  .picker{
+    background:var(--surface);border-radius:14px;padding:22px;box-shadow:var(--shadow);
+  }
+  .dropzone{
+    border:2px dashed rgba(1,133,228,.45);border-radius:12px;padding:28px 18px;
+    text-align:center;background:rgba(255,255,255,.45);cursor:pointer;margin-bottom:16px;
+  }
+  .dropzone:hover,.dropzone.dragover{background:var(--surface-hover);border-color:var(--blue)}
+  .dropzone strong{display:block;color:var(--ink);font-size:var(--t-md);font-weight:700}
+  .dropzone input[type=file]{display:none}
+
+  .picker-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+  .picker-row .field{flex:1;min-width:210px}
+  .picker input[type=text],select.ctrl{
+    border:1.5px solid rgba(19,40,61,.18);border-radius:8px;padding:8px 12px;
+    font-family:inherit;font-size:var(--t-md);font-weight:400;color:var(--ink);background:rgba(255,255,255,.85);
+  }
+  .picker input[type=text]:focus,select.ctrl:focus{outline:2px solid var(--blue);outline-offset:1px}
+  .picker input[type=text]{width:100%;max-width:340px;margin-top:6px}
+
+  button.action{
+    background:var(--blue);color:#fff;border:0;border-radius:8px;padding:9px 15px;
+    cursor:pointer;font-family:inherit;font-size:var(--t-sm);font-weight:700;
+    display:inline-flex;align-items:center;gap:6px;box-shadow:var(--shadow);
+  }
+  button.action:hover{opacity:.92}
+  button.action.ghost{background:var(--surface);color:var(--ink)}
+  button.action.ghost:hover{background:var(--surface-hover);color:var(--blue)}
+  button.action.story-btn{background:#fff;color:var(--blue)}
+  button.action.story-btn:hover{background:#f2f8fe;color:var(--orange)}
+
+  #err{color:var(--orange);margin:10px 0 0;font-weight:700;font-size:var(--t-sm)}
+  .ok{color:var(--blue);font-weight:700}
+  .banner-warn{
+    background:var(--surface-hover);color:var(--orange);border-radius:12px;
+    padding:12px 16px;margin:12px 0;font-size:var(--t-sm);font-weight:700;box-shadow:var(--shadow);
+  }
+  details{
+    color:var(--muted);margin-top:16px;background:var(--surface);
+    border-radius:14px;padding:14px 18px;box-shadow:var(--shadow);font-size:var(--t-sm);
+  }
+  details summary{cursor:pointer;color:var(--ink);font-weight:700;font-size:var(--t-md)}
+  details p{margin:8px 0 0}
+  label{display:block;margin-top:8px;color:var(--ink);font-size:var(--t-sm);font-weight:700}
+  label.inline{display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;user-select:none;font-weight:400}
+
+  /* ============ RECAP HERO ============ */
+  .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+  .hero .sub-user{margin:8px 0 0;font-size:var(--t-lg);font-weight:700;color:#fff}
+  .hero .meta{margin:4px 0 0;color:rgba(255,255,255,.9);font-size:var(--t-sm)}
+  .hero .summary-line{margin:10px 0 0;color:#fff;font-size:var(--t-sm);font-weight:700}
+
+  /* ============ TOOLBAR & CONTROLS ============ */
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 10px}
   .toolbar .spacer{flex:1}
+  .tabs{display:inline-flex;background:var(--surface);padding:4px;border-radius:10px;gap:4px;box-shadow:var(--shadow)}
+  .tabs button{
+    background:transparent;color:var(--ink);border:0;border-radius:7px;padding:7px 14px;
+    cursor:pointer;font-family:inherit;font-size:var(--t-sm);font-weight:700;
+  }
+  .tabs button:hover{background:var(--surface-hover);color:var(--blue)}
+  .tabs button.on{background:var(--blue);color:#fff}
+  .recap-controls{
+    display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;background:var(--surface);
+    border-radius:12px;padding:10px 14px;margin:0 0 10px;font-size:var(--t-sm);color:var(--ink);box-shadow:var(--shadow);
+  }
+
+  /* ============ STAT CARDS & HIGHLIGHTS ============ */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin:14px 0}
+  .card{
+    background:var(--surface);border-radius:14px;padding:16px 14px;box-shadow:var(--shadow);
+  }
+  .card:hover{background:var(--surface-hover)}
+  .card .n{font-size:var(--t-lg);font-weight:700;white-space:nowrap;color:var(--blue)}
+  .card .l{color:var(--muted);font-size:var(--t-sm);margin-top:4px}
+  .card.hot .n{color:var(--orange)}
+
+  .highlights{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px;margin:14px 0}
+  .hl{background:var(--surface);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+  .hl:hover{background:var(--surface-hover)}
+  .hl .k{font-size:var(--t-sm);color:var(--muted);font-weight:700}
+  .hl .v{font-size:var(--t-lg);font-weight:700;color:var(--ink);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hl .d{font-size:var(--t-sm);color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ============ PANELS & CHARTS ============ */
+  .panel{background:var(--surface);border-radius:14px;padding:18px;margin:14px 0;box-shadow:var(--shadow)}
+  .panel h3{
+    margin:0 0 14px;font-size:var(--t-md);color:var(--ink);
+    display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;
+  }
+  .panel h3 small{font-weight:400;font-size:var(--t-sm);color:var(--muted)}
+
+  .bar-chart{display:flex;align-items:flex-end;gap:4px;height:132px;margin-top:8px}
+  .bar-chart.dense{gap:2px}
+  .bar-chart.mini{height:90px}
+  .bar-chart .col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+  .bar-chart .col i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;min-height:4px;background:var(--blue)}
+  .bar-chart .col:hover i{opacity:.78}
+  .bar-chart .col.zero i{background:rgba(1,133,228,.16);min-height:4px}
+  .bar-chart .col.hot i{background:var(--orange)}
+  .bar-chart .col span{
+    font-size:var(--t-sm);color:var(--muted);margin-top:5px;white-space:nowrap;
+    min-height:1.1em;line-height:1.1;
+  }
+  .bar-chart .col:first-child span{align-self:flex-start}
+  .bar-chart .col:last-child span{align-self:flex-end}
+
+  /* 7x24 Activity Heatmap */
+  .hm-grid{display:grid;grid-template-columns:36px repeat(24,minmax(0,1fr));gap:3px;align-items:center}
+  .hm-hdr{font-size:var(--t-sm);color:var(--muted);text-align:center;line-height:1;padding-bottom:4px;white-space:nowrap}
+  .hm-dow{font-size:var(--t-sm);color:var(--muted);text-align:right;padding-right:6px}
+  .hm-cell{height:19px;border-radius:4px;background:rgba(1,133,228,.12)}
+  .hm-cell:hover{outline:2px solid var(--ink)}
+  .hm-cell.l1{background:rgba(1,133,228,.32)}
+  .hm-cell.l2{background:rgba(1,133,228,.60)}
+  .hm-cell.l3{background:var(--blue)}
+  .hm-cell.l4{background:var(--orange)}
+  .hm-foot{display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:10px;font-size:var(--t-sm);color:var(--muted)}
+  .hm-foot i{display:inline-block;width:12px;height:12px;border-radius:3px}
+
+  .hbar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;margin:10px 0;align-items:center}
+  .hbar-row .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+  .hbar-row .val{color:var(--muted);font-size:var(--t-sm);text-align:right;white-space:nowrap;font-weight:700}
+  .hbar{grid-column:1 / -1;height:8px;background:rgba(1,133,228,.14);border-radius:4px;overflow:hidden}
+  .hbar i{display:block;height:100%;background:var(--blue);border-radius:4px}
+  .hbar-row:first-of-type .hbar i{background:var(--orange)}
+  .hbar-row:first-of-type .rank{color:var(--orange)}
+  .rank{display:inline-block;width:24px;font-size:var(--t-sm);font-weight:700;color:var(--muted)}
+  .ext-badge{font-weight:700;text-transform:uppercase;color:var(--ink)}
+
+  .seg{display:flex;height:12px;border-radius:4px;overflow:hidden;margin:10px 0;gap:2px}
+  .seg i{display:block;height:100%}
+  .legend{font-size:var(--t-sm);color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px}
+  .legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+
   .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  @media (max-width:640px){.duo{grid-template-columns:1fr}.hero h1{font-size:2.1rem}}
-  .sub-note{color:#939393;font-size:.85rem}
-  a{color:#0185E4}
-  .site-footer{background:#323E4D;color:#fff;border-radius:10px;padding:12px 16px;text-align:center;font-size:.85rem;margin-top:28px}
-  .site-footer a{color:#85CBFE}
-  .site-footer code{background:transparent;color:#85CBFE;padding:0}
+  .duo .panel{margin:0}
+  .duo-wrap{margin:14px 0}
+  .sub-note{color:var(--muted);font-size:var(--t-sm);margin:4px 0 8px}
+
+  .site-footer{
+    background:rgba(19,40,61,.84);color:#fff;border-radius:14px;padding:12px 16px;
+    text-align:center;font-size:var(--t-sm);margin-top:28px;box-shadow:var(--shadow);
+  }
+  .site-footer a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+  .chart-tip{
+    position:fixed;z-index:90;pointer-events:none;
+    background:var(--ink);color:#fff;border-radius:6px;padding:6px 10px;
+    font-size:var(--t-sm);font-weight:700;max-width:min(420px,90vw);
+    white-space:normal;word-break:break-word;box-shadow:var(--shadow);
+    transform:translate(-50%,-100%);margin-top:-10px;
+  }
+  .chart-tip[hidden]{display:none}
+
+  /* ============ WRAPPED STORY MODAL ============ */
+  .story-overlay{
+    position:fixed;inset:0;z-index:100;background:rgba(19,40,61,.78);
+    display:grid;place-items:center;padding:16px;
+  }
+  .story-overlay[hidden]{display:none}
+  .story-card{
+    position:relative;width:100%;max-width:440px;min-height:500px;border-radius:16px;
+    padding:22px 24px 24px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;
+    box-shadow:0 20px 50px rgba(19,40,61,.38);
+  }
+  .story-card.theme-blue{background:var(--blue)}
+  .story-card.theme-orange{background:var(--orange)}
+  .story-card.theme-slate{background:var(--ink)}
+  .story-card.theme-mint{background:var(--blue)}
+  .story-bars{display:flex;gap:5px;margin-bottom:16px}
+  .story-bars span{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.32)}
+  .story-bars span.done,.story-bars span.now{background:#fff}
+  .story-close{
+    position:absolute;top:28px;right:18px;width:32px;height:32px;border-radius:8px;border:0;
+    background:rgba(255,255,255,.2);color:#fff;font-size:var(--t-md);font-weight:700;cursor:pointer;display:grid;place-items:center;
+  }
+  .story-close:hover{background:#fff;color:var(--ink)}
+  .story-body{flex:1;display:flex;flex-direction:column;justify-content:center;padding:14px 4px}
+  .story-eyebrow{font-size:var(--t-sm);font-weight:700;opacity:.85;margin-bottom:8px}
+  .story-big{font-weight:700;font-size:var(--t-xl);line-height:1.1;margin:0;word-break:break-word}
+  .story-stat{font-size:var(--t-xl);font-weight:700;line-height:1.1;margin:14px 0 8px}
+  .story-sub{font-size:var(--t-md);opacity:.95;margin:8px 0 0;line-height:1.45}
+  .story-chip{margin-top:12px;font-size:var(--t-sm);font-weight:700;opacity:.9}
+  .story-nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px}
+  .story-nav button{
+    background:#fff;border:0;color:var(--ink);border-radius:8px;padding:8px 16px;
+    font-family:inherit;font-weight:700;cursor:pointer;font-size:var(--t-sm);
+  }
+  .story-nav button:hover{opacity:.9}
+  .story-nav button:disabled{opacity:.4;cursor:default}
+  .story-nav .story-count{font-size:var(--t-sm);font-weight:700}
+
+  @media (max-width:640px){
+    .duo{grid-template-columns:1fr}
+    .hm-grid{grid-template-columns:28px repeat(24,minmax(0,1fr));gap:2px}
+    .hm-cell{height:14px;border-radius:3px}
+    .hm-dow{padding-right:4px}
+    .story-card{min-height:440px}
+  }
 </style>
 </head>
 <body>
+<div class="wrap">
 
 <!-- ============ UPLOAD VIEW ============ -->
 <div id="upload-view">
-  <h1>Soulseek Wrapped</h1>
-  <p class="sub">Your slskd year in review. Drop in your <code>transfers.db</code> and it builds a recap you can share.</p>
-  <p class="sub">Privacy: the file is parsed <b>in your browser</b> with SQLite compiled to WebAssembly. It never leaves your machine — there is no server here to upload it to.</p>
+  <div class="upload-hero">
+    <h1>Soulseek Wrapped</h1>
+    <p class="lead">Only compatible with <a href="https://github.com/slskd/slskd" target="_blank" rel="noopener noreferrer">slskd</a></p>
+  </div>
 
   <div class="picker">
-    <label for="dbfile">Your slskd <code>transfers.db</code> (or a <code>wrapped-data.json</code> export)</label>
-    <input type="file" id="dbfile" accept=".db,.sqlite,.sqlite3,.json">
-    <label for="username">Your Soulseek username (optional — shown on your Wrapped and in share links)</label>
-    <input type="text" id="username" placeholder="e.g. nymori-server" autocomplete="off" spellcheck="false">
-    <div>
-      <button class="action" id="sample">Try with sample data</button>
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose or drop transfers.db or wrapped-data.json">
+      <strong>Drop your <code>transfers.db</code> or <code>wrapped-data.json</code> here, or click to browse</strong>
+      <input type="file" id="dbfile" accept=".db,.sqlite,.sqlite3,.json">
     </div>
-    <label><input type="checkbox" id="anon"> Hide peer usernames (show first 2 characters only)</label>
-    <p id="status" class="sub"></p>
+
+    <div class="picker-row">
+      <div class="field">
+        <label for="display-name" style="margin-top:0">Display label (optional)</label>
+        <input type="text" id="display-name" placeholder="your-handle" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <button class="action ghost" id="sample" type="button">Try with sample data</button>
+      </div>
+    </div>
+    <label class="inline" style="margin-top:12px"><input type="checkbox" id="anon"> Hide peer handles</label>
+    <p id="status" class="sub-note" style="margin:10px 0 0"></p>
     <p id="err"></p>
   </div>
 
   <details>
     <summary>How do I get my transfers.db?</summary>
-    <p>On your slskd host it's in the slskd data directory — in Docker, <code>/app/data/transfers.db</code> (copy it out with <code>docker cp</code>). On a bare install, <code>~/.local/share/slskd/data/transfers.db</code> on Linux/macOS.</p>
+    <p>On your slskd host it lives in the slskd data directory. In Docker, copy <code>/app/data/transfers.db</code> out with <code>docker cp</code>. On a bare install, look in <code>~/.local/share/slskd/data/transfers.db</code> on Linux/macOS.</p>
     <p>One catch: a running slskd keeps recent transfers in a WAL sidecar file (<code>transfers.db-wal</code>), so a copy of the <code>.db</code> alone can be slightly stale. This page warns you if the file is in WAL mode. For the freshest data, copy it while slskd is stopped, or checkpoint it first.</p>
     <p>The page reads the file read-only and only understands slskd's <code>Transfers</code> table. Anything else is ignored.</p>
   </details>
@@ -100,28 +299,63 @@
 <!-- ============ RECAP VIEW ============ -->
 <div id="recap-view" hidden>
   <div class="hero">
-    <h1>Your Soulseek<br>Wrapped</h1>
-    <p id="hero-sub"></p>
-    <p class="meta" id="hero-meta"></p>
+    <div class="hero-top">
+      <div>
+        <h1 id="hero-title">Your Soulseek Wrapped</h1>
+        <p class="sub-user" id="hero-sub"></p>
+        <p class="meta" id="hero-meta"></p>
+      </div>
+      <button class="action story-btn" id="play-story" type="button"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>Play Wrapped Story</button>
+    </div>
+    <p class="summary-line" id="hero-pills"></p>
   </div>
+
+  <div id="recap-warn" class="banner-warn" hidden></div>
 
   <div class="toolbar">
     <div class="tabs">
-      <button id="tab-up" class="on">Uploads</button>
-      <button id="tab-down">Downloads</button>
+      <button id="tab-up" class="on" type="button">Uploads</button>
+      <button id="tab-down" type="button">Downloads</button>
     </div>
+    <select id="year-filter" class="ctrl" aria-label="Filter by year" hidden></select>
     <div class="spacer"></div>
-    <button class="action" id="share">Copy share link</button>
-    <button class="action ghost" id="back">Load a different database</button>
+    <button class="action" id="share" type="button"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5 5.5L8 2.5l3 3"/><path d="M3 9.5v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"/></svg>Copy share link</button>
+    <button class="action ghost" id="export-png" type="button">Download PNG</button>
+    <button class="action ghost" id="back" type="button">Load another DB</button>
   </div>
+
+  <div id="recap-controls" class="recap-controls" hidden>
+    <label class="inline"><input type="checkbox" id="recap-anon"> Hide peer handles</label>
+    <label class="inline"><input type="checkbox" id="recap-hide-folders"> Hide folder paths</label>
+  </div>
+
   <p id="share-status" class="sub-note"></p>
 
   <div id="recap"></div>
 </div>
 
-<div class="site-footer">Soulseek Wrapped · built from your slskd <code>transfers.db</code> — parsed in your browser, nothing uploaded anywhere</div>
+<!-- ============ WRAPPED STORY MODAL ============ -->
+<div id="story-overlay" class="story-overlay" hidden role="dialog" aria-modal="true" aria-label="Soulseek Wrapped Story">
+  <div id="story-card" class="story-card theme-blue">
+    <div>
+      <div class="story-bars" id="story-bars"></div>
+      <button class="story-close" id="story-close" type="button" aria-label="Close story">x</button>
+    </div>
+    <div class="story-body" id="story-body"></div>
+    <div class="story-nav">
+      <button id="story-prev" type="button">Back</button>
+      <span class="story-count" id="story-count"></span>
+      <button id="story-next" type="button">Next</button>
+    </div>
+  </div>
+</div>
 
-<script src="https://cdn.jsdelivr.net/npm/sql.js@1.14.0/dist/sql-wasm.js"></script>
+<div id="chart-tip" class="chart-tip" hidden></div>
+<div class="site-footer">Soulseek Wrapped (unofficial open-source tool, not affiliated with Soulseek) · parses your slskd <code>transfers.db</code> locally in your browser · <a href="https://github.com/BernardZhao/soulseek-wrapped" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sql.js@1.14.0/dist/sql-wasm.js" integrity="sha384-NUu7A4mWgNZsdqGew8SczremS0wVfhGZK14s3V/G7KUDwMSBtUer4DJFmbasK7yV" crossorigin="anonymous"></script>
 <script src="app.js"></script>
 </body>
 </html>
