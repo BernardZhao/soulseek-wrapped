@@ -34,16 +34,18 @@
   .card .n{font-size:1.45rem;font-weight:700;white-space:nowrap;color:#0185E4} .card .l{color:#939393;font-size:.85rem}
   .panel{background:#fff;border:1px solid #e3eef7;border-radius:10px;padding:16px;margin:16px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
   .panel h3{margin:0 0 12px;font-size:1.05rem;color:#424242}
-  .bar-chart{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
-  .bar-chart .col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
-  .bar-chart .col i{display:block;width:100%;max-width:34px;background:#0185E4;border-radius:4px 4px 0 0;min-height:2px}
+  /* Bars and axis labels are separate rows with identical flex layout, so
+     the baseline stays even and labels never overlap bars at any day count. */
+  .bar-chart{display:flex;align-items:flex-end;height:104px;margin-top:8px}
+  .bar-chart .col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end}
+  .bar-chart .col i{display:block;width:100%;max-width:34px;margin:0 auto;background:#0185E4;border-radius:4px 4px 0 0;min-height:2px}
   .bar-chart .col.hot i{background:#E6742F}
-  /* Axis labels: JS marks ~8 columns .labeled; labels overflow their
-     (possibly 7px-wide) column instead of clipping to it. */
-  .bar-chart .col span{display:none;font-size:.68rem;color:#939393;margin-top:4px;white-space:nowrap}
-  .bar-chart .col.labeled span{display:block}
-  .bar-chart .col.labeled:first-child span{transform:translateX(35%)}
-  .bar-chart .col.labeled:last-child span{transform:translateX(-35%)}
+  .bar-axis{display:flex;margin-top:4px}
+  .bar-axis .tick{flex:1;min-width:0;display:flex;justify-content:center}
+  .bar-axis .tick span{display:none;font-size:.68rem;color:#939393;white-space:nowrap}
+  .bar-axis .tick.labeled span{display:block}
+  .bar-axis .tick.labeled:first-child{justify-content:flex-start}
+  .bar-axis .tick.labeled:last-child{justify-content:flex-end}
   .hbar-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin:8px 0}
   .hbar-row .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hbar-row .val{color:#777;font-size:.85rem;text-align:right;white-space:nowrap}
