@@ -339,6 +339,11 @@ function render() {
   const outcomeEntries = Object.entries(s.outcomes).sort((a, b) => b[1] - a[1]);
   const outcomeTotal = outcomeEntries.reduce((a, [, v]) => a + v, 0) || 1;
   const label = dir === "upload" ? "Uploads" : "Downloads";
+  // Axis labels: at most ~8, evenly spaced, so they never collide or clip
+  // no matter how many days the history spans.
+  const labelStep = Math.max(1, Math.ceil(days.length / 8));
+  const isLabeled = (i) => i % labelStep === 0 ||
+    (i === days.length - 1 && i % labelStep >= Math.ceil(labelStep / 2));
   const mr = s.mostRepeated;
   const repeatPanel = mr ? `
     <div class="panel"><h3>${dir === "upload" ? "Most repeated request" : "Most repeated fetch"}</h3>
@@ -355,8 +360,8 @@ function render() {
       <div class="card"><div class="n">${fmtSpeed(s.avgSpeedBps)}</div><div class="l">average speed</div></div>
     </div>
     <div class="panel"><h3>Daily ${label.toLowerCase()} — your busiest stretch</h3>
-      <div class="bar-chart">${days.map((d) => `
-        <div class="col${d === s.busiest ? " hot" : ""}" title="${d}: ${s.byDay[d]}">
+      <div class="bar-chart">${days.map((d, i) => `
+        <div class="col${d === s.busiest ? " hot" : ""}${isLabeled(i) ? " labeled" : ""}" title="${d}: ${s.byDay[d]}">
           <i style="height:${maxDay ? Math.max(2, (s.byDay[d] / maxDay) * 100) : 0}%"></i>
           <span>${shortDate(d)}</span>
         </div>`).join("")}</div>
